@@ -36,10 +36,12 @@ st.set_option("client.showSidebarNavigation", False)
 BASE_DIR = Path(__file__).resolve().parent
 EXCEL_PATH = BASE_DIR / "DATA_DASHBOARD_FINANCIAL_DISTRESS.xlsx"
 HERO_IMG = BASE_DIR / "hero.jpg"
+# Foto profil: letakkan file foto_profil.jpg / .jpeg / .png di folder yang sama dengan app.py
+FOTO_PROFIL_NAMA = ("foto_profil.jpg", "foto_profil.jpeg", "foto_profil.png")
 
-# Palet warna: #774D78 (plum), #AF8EB1 (lavender), #B7D0CC (sage), #F1E3C4 (cream)
-CREAM, LAVENDER, PLUM, SAGE = "#F1E3C4", "#AF8EB1", "#774D78", "#B7D0CC"
-NAVY, DARK_BLUE, MUTED, GRID = "#3B2A3D", "#5E3B5F", "#6E5C70", "#EDE4EE"
+# Palet warna: #67A2C5 (biru), #9BCEC1 (mint), #FFEBD3 (krem), #FFB6A6 (salem)
+PRIMARY, MINT, CREAM, SALMON = "#67A2C5", "#9BCEC1", "#FFEBD3", "#FFB6A6"
+NAVY, DARK_BLUE, MUTED, GRID = "#23405A", "#3F7DA3", "#5D7385", "#E3EEF2"
 RED, RED_SOFT, GREEN, GREEN_SOFT, YELLOW = "#D64545", "#FDE8E8", "#2E9E6A", "#E3F5EC", "#E0A526"
 
 FEATURES = ["PBV", "CFO", "DER", "ROE", "TATO"]
@@ -58,20 +60,6 @@ FEATURE_DESC = {
     "TATO": "Penjualan dibagi total aset",
 }
 FEATURE_GROUP = {"PBV": "Nilai Pasar", "CFO": "Arus Kas", "DER": "Leverage", "ROE": "Profitabilitas", "TATO": "Aktivitas"}
-INTERP_RISK = {
-    "PBV": "Nilai pasar terhadap nilai buku sangat rendah atau negatif; kepercayaan pasar lemah atau ekuitas bernilai negatif.",
-    "CFO": "Arus kas operasi rendah atau negatif; kegiatan usaha belum mampu menghasilkan kas untuk memenuhi kewajiban.",
-    "DER": "Ketergantungan pada utang tinggi atau ekuitas negatif; beban bunga dan risiko gagal bayar meningkat.",
-    "ROE": "Pengembalian kepada pemegang saham rendah atau negatif; profitabilitas dan struktur modal perlu dievaluasi.",
-    "TATO": "Aset kurang efisien dalam menghasilkan penjualan.",
-}
-INTERP_HEALTHY = {
-    "PBV": "Pasar menilai perusahaan wajar hingga di atas nilai bukunya.",
-    "CFO": "Operasi menghasilkan kas yang memadai.",
-    "DER": "Struktur modal relatif seimbang antara utang dan ekuitas.",
-    "ROE": "Ekuitas menghasilkan laba yang memadai.",
-    "TATO": "Aset dimanfaatkan secara efisien untuk menghasilkan penjualan.",
-}
 POS_LABEL, NEG_LABEL = "Financial Distress", "Non-Financial Distress"
 YEARS, TRAIN_YEARS, TEST_YEAR = [2023, 2024, 2025], [2023, 2024], 2025
 RAW_COLS = {"PBV (X1)": "PBV", "CFO(X2)": "CFO", "DER(X3)": "DER", "ROE (X4)": "ROE", "TATO (X5)": "TATO"}
@@ -86,7 +74,6 @@ AUTHOR = [
     ("Institusi", "Institut Teknologi Sepuluh Nopember (ITS)"),
     ("Dosen Pembimbing", "Noviyanti Santoso, S.Si., M.Si., Ph.D."),
     ("Judul Tugas Akhir", "Prediksi Financial Distress pada Perusahaan Sektor Consumer Non-Cyclicals yang Terdaftar di Bursa Efek Indonesia"),
-    ("Minat penelitian", "Prediksi financial distress menggunakan data pasar modal Indonesia (BEI)"),
 ]
 # Isi kontak di sini, contoh: KONTAK = "nama@email.com / linkedin.com/in/nama"
 KONTAK = ""
@@ -100,11 +87,11 @@ PAGES = ["🏠  Home", "🔮  Prediksi Financial Distress", "📈  Analisis Inve
 CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-:root { --champagne:#F1E3C4; --light-blue:#AF8EB1; --steel-blue:#774D78; --sage:#B7D0CC; --navy:#3B2A3D; --dark-blue:#5E3B5F; --muted:#6E5C70; }
+:root { --cream:#FFEBD3; --mint:#9BCEC1; --primary:#67A2C5; --salmon:#FFB6A6; --navy:#23405A; --primary-dark:#3F7DA3; --muted:#5D7385; }
 html, body, .stApp, .stMarkdown, p, li, h1, h2, h3, h4, label, button, input, textarea, td, th {
   font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif; }
 [data-testid="stIconMaterial"], span.material-symbols-rounded { font-family: 'Material Symbols Rounded' !important; }
-.stApp { background: linear-gradient(180deg, #FAF4E6 0%, var(--champagne) 100%); color: var(--navy); }
+.stApp { background: linear-gradient(180deg, #FFF6EC 0%, var(--cream) 100%); color: var(--navy); }
 .block-container { padding-top: 1.2rem; padding-bottom: 3rem; max-width: 1280px; }
 h1, h2, h3, h4 { color: var(--navy); font-weight: 700; }
 p, li, label { color: var(--navy); }
@@ -112,36 +99,36 @@ p, li, label { color: var(--navy); }
 #MainMenu, footer, [data-testid="stDecoration"] { visibility: hidden; }
 header[data-testid="stHeader"] { background: transparent; height: 0; }
 
-.topbar { background: linear-gradient(120deg, var(--steel-blue) 0%, var(--dark-blue) 100%); border-radius: 22px;
-  padding: 18px 26px; color: #fff; box-shadow: 0 10px 28px rgba(94,59,95,.25); display: flex; align-items: center; gap: 16px; }
+.topbar { background: linear-gradient(120deg, var(--primary) 0%, var(--primary-dark) 100%); border-radius: 22px;
+  padding: 18px 26px; color: #fff; box-shadow: 0 10px 28px rgba(63,125,163,.25); display: flex; align-items: center; gap: 16px; }
 .topbar .logo { width: 48px; height: 48px; border-radius: 14px; background: rgba(255,255,255,.16);
   display: flex; align-items: center; justify-content: center; font-size: 26px; }
 .topbar .t1 { font-size: 1.25rem; font-weight: 800; line-height: 1.2; color: #fff; }
 .topbar .t2 { font-size: .86rem; opacity: .9; color: #fff; }
 .nav-label { font-size: .78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 4px 2px; }
-div[data-testid="stSelectbox"] > div > div { border-radius: 14px !important; border: 1.5px solid var(--light-blue) !important;
+div[data-testid="stSelectbox"] > div > div { border-radius: 14px !important; border: 1.5px solid var(--mint) !important;
   background: #fff !important; min-height: 46px; font-weight: 600; color: var(--navy); }
 
 .page-title { margin: 22px 0 6px 0; }
 .page-title h1 { font-size: 1.9rem; margin: 0; }
 .page-title p { color: var(--muted); margin: 4px 0 0 0; font-size: .98rem; }
-.chip { display: inline-block; background: #fff; border: 1px solid var(--light-blue); color: var(--dark-blue);
+.chip { display: inline-block; background: #fff; border: 1px solid var(--mint); color: var(--primary-dark);
   border-radius: 999px; padding: 3px 12px; font-size: .78rem; font-weight: 700; margin-bottom: 8px; }
-.card { background: #fff; border: 1px solid var(--light-blue); border-radius: 18px; padding: 20px 22px;
-  box-shadow: 0 4px 16px rgba(59,42,61,.07); height: 100%; }
+.card { background: #fff; border: 1px solid var(--mint); border-radius: 18px; padding: 20px 22px;
+  box-shadow: 0 4px 16px rgba(35,64,90,.07); height: 100%; }
 .card h4 { margin-top: 0; }
-.card-soft { background: rgba(255,255,255,.65); border: 1px dashed var(--light-blue); }
-.card-blue { background: linear-gradient(135deg, #E6F0EE 0%, #fff 100%); border-color: var(--sage); }
+.card-soft { background: rgba(255,255,255,.65); border: 1px dashed var(--mint); }
+.card-blue { background: linear-gradient(135deg, #EAF4F9 0%, #fff 100%); border-color: var(--mint); }
 .section-title { font-size: 1.15rem; font-weight: 800; color: var(--navy); margin: 26px 0 10px 0; display: flex; align-items: center; gap: 8px; }
-.section-title::before { content: ""; width: 6px; height: 22px; border-radius: 4px; background: var(--steel-blue); display: inline-block; }
+.section-title::before { content: ""; width: 6px; height: 22px; border-radius: 4px; background: var(--salmon); display: inline-block; }
 .txt { color: var(--navy); line-height: 1.65; margin: 0 0 10px 0; }
 .small { font-size: .82rem; color: var(--muted); line-height: 1.5; }
 
-.kpi { background: #fff; border: 1px solid var(--light-blue); border-radius: 16px; padding: 16px 18px; height: 100%; }
+.kpi { background: #fff; border: 1px solid var(--mint); border-radius: 16px; padding: 16px 18px; height: 100%; }
 .kpi .lbl { font-size: .8rem; color: var(--muted); font-weight: 600; }
 .kpi .val { font-size: 1.7rem; font-weight: 800; color: var(--navy); line-height: 1.25; }
 .kpi .sub { font-size: .78rem; color: var(--muted); }
-.kpi.accent { background: linear-gradient(135deg, var(--steel-blue), var(--dark-blue)); border: none; }
+.kpi.accent { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); border: none; }
 .kpi.accent .lbl, .kpi.accent .val, .kpi.accent .sub { color: #fff; }
 
 .result { border-radius: 18px; padding: 18px 20px; border: 1.5px solid; height: 100%; }
@@ -159,45 +146,45 @@ div[data-testid="stSelectbox"] > div > div { border-radius: 14px !important; bor
 .badge { display: inline-block; white-space: nowrap; padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; }
 .badge.fd { background: #FDE8E8; color: #B12F2F; }
 .badge.nfd { background: #E3F5EC; color: #1F7A50; }
-.badge.info { background: #E6F0EE; color: var(--dark-blue); }
+.badge.info { background: #EAF4F9; color: var(--primary-dark); }
 
 table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .92rem; }
-table.tbl th { background: var(--steel-blue); color: #fff; text-align: left; padding: 10px 12px; font-weight: 700; }
+table.tbl th { background: linear-gradient(180deg, var(--primary), var(--primary-dark)); color: #fff; text-align: left; padding: 10px 12px; font-weight: 700; }
 table.tbl th:first-child { border-top-left-radius: 12px; }
 table.tbl th:last-child { border-top-right-radius: 12px; }
-table.tbl td { padding: 9px 12px; border-bottom: 1px solid #EDE4EE; color: var(--navy); vertical-align: top; background: #fff; }
+table.tbl td { padding: 9px 12px; border-bottom: 1px solid #E3EEF2; color: var(--navy); vertical-align: top; background: #fff; }
 table.tbl td.num, table.tbl th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .stButton > button, .stDownloadButton > button, .stFormSubmitButton > button {
-  background: var(--steel-blue) !important; color: #fff !important; border: none !important; border-radius: 12px !important;
-  font-weight: 700 !important; padding: .6rem 1.4rem !important; box-shadow: 0 6px 16px rgba(119,77,120,.25); }
-.stButton > button:hover, .stDownloadButton > button:hover, .stFormSubmitButton > button:hover { background: var(--dark-blue) !important; }
+  background: linear-gradient(120deg, var(--primary), var(--primary-dark)) !important; color: #fff !important; border: none !important; border-radius: 12px !important;
+  font-weight: 700 !important; padding: .6rem 1.4rem !important; box-shadow: 0 6px 16px rgba(63,125,163,.25); }
+.stButton > button:hover, .stDownloadButton > button:hover, .stFormSubmitButton > button:hover { background: var(--primary-dark) !important; }
 .stButton > button p, .stDownloadButton > button p, .stFormSubmitButton > button p { color: #fff !important; }
-div[data-testid="stForm"] { background: #fff; border: 1px solid var(--light-blue); border-radius: 18px; padding: 20px 22px; }
-.stTabs [role="tablist"] { gap: 6px; background: rgba(255,255,255,.7); border-radius: 14px; padding: 5px; border: 1px solid var(--light-blue); }
+div[data-testid="stForm"] { background: #fff; border: 1px solid var(--mint); border-radius: 18px; padding: 20px 22px; }
+.stTabs [role="tablist"] { gap: 6px; background: rgba(255,255,255,.7); border-radius: 14px; padding: 5px; border: 1px solid var(--mint); }
 .stTabs [role="tab"] { border-radius: 10px; padding: 8px 16px !important; font-weight: 600; color: var(--navy); cursor: pointer; }
-.stTabs [role="tab"]:hover { background: #E6F0EE; }
-.stTabs [role="tab"][aria-selected="true"] { background: var(--steel-blue) !important; }
+.stTabs [role="tab"]:hover { background: #E8F5F1; }
+.stTabs [role="tab"][aria-selected="true"] { background: linear-gradient(120deg, var(--primary), var(--primary-dark)) !important; }
 .stTabs [role="tab"][aria-selected="true"] p { color: #fff !important; }
 .stTabs .react-aria-SelectionIndicator, .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display: none !important; }
 [data-testid="stAppDeployButton"], [data-testid="stToolbarActions"] { display: none !important; }
-input:focus, textarea:focus { outline-color: var(--steel-blue) !important; }
-[data-testid="stDataFrame"] { border: 1px solid var(--light-blue); border-radius: 12px; overflow: hidden; }
-[data-testid="stFileUploaderDropzone"] { background: #fff; border: 2px dashed var(--light-blue); border-radius: 16px; }
-[data-testid="stExpander"] { background: #fff; border: 1px solid var(--light-blue) !important; border-radius: 14px !important; }
-[data-testid="stPlotlyChart"] { background: #fff; border: 1px solid var(--sage); border-radius: 16px; padding: 6px 8px; }
+input:focus, textarea:focus { outline-color: var(--primary) !important; }
+[data-testid="stDataFrame"] { border: 1px solid var(--mint); border-radius: 12px; overflow: hidden; }
+[data-testid="stFileUploaderDropzone"] { background: #fff; border: 2px dashed var(--mint); border-radius: 16px; }
+[data-testid="stExpander"] { background: #fff; border: 1px solid var(--mint) !important; border-radius: 14px !important; }
+[data-testid="stPlotlyChart"] { background: #fff; border: 1px solid var(--mint); border-radius: 16px; padding: 6px 8px; }
 
-.hero { background: #fff; border: 1px solid var(--light-blue); border-radius: 24px; padding: 30px 32px; height: 100%; }
-.hero .hi { font-size: .95rem; font-weight: 700; color: var(--steel-blue); }
+.hero { background: #fff; border: 1px solid var(--mint); border-radius: 24px; padding: 30px 32px; height: 100%; }
+.hero .hi { font-size: .95rem; font-weight: 700; color: var(--primary-dark); }
 .hero h1 { font-size: 2.1rem; line-height: 1.2; margin: 6px 0 12px 0; }
-.hero p { font-size: 1rem; line-height: 1.65; color: #4A3A4C; }
+.hero p { font-size: 1rem; line-height: 1.65; color: #34506A; }
 .disclaimer { background: #FFF4DA; border: 1px solid #F0CF7E; border-radius: 14px; padding: 12px 16px; font-size: .9rem; color: #6B4E0E; }
 .errbox { background: #FDE8E8; border: 1.5px solid #D64545; border-radius: 14px; padding: 12px 16px; margin-bottom: 8px; color: #7A1F1F; }
 .footer { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 40px; }
 ul.clean { padding-left: 1.1rem; margin: 0; }
 ul.clean li { margin-bottom: 6px; line-height: 1.6; }
 .step { display: flex; gap: 12px; margin-bottom: 12px; }
-.step .n { flex: 0 0 30px; height: 30px; border-radius: 50%; background: var(--steel-blue); color: #fff; font-weight: 800;
+.step .n { flex: 0 0 30px; height: 30px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800;
   display: flex; align-items: center; justify-content: center; font-size: .9rem; }
 .step .t { line-height: 1.6; padding-top: 3px; }
 @media (max-width: 900px) { .hero h1 { font-size: 1.6rem; } .topbar { padding: 14px 16px; } }
@@ -292,9 +279,9 @@ def layout(fig, height=360, title=None, **kw):
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family="Plus Jakarta Sans, Segoe UI, sans-serif", color=NAVY, size=12),
         margin=dict(l=10, r=20, t=50 if title else 20, b=10),
-        hoverlabel=dict(bgcolor="white", font_size=12, bordercolor=LAVENDER), separators=",.", **kw)
-    fig.update_xaxes(gridcolor=GRID, zerolinecolor="#D9CCDA", linecolor="#D9CCDA")
-    fig.update_yaxes(gridcolor=GRID, zerolinecolor="#D9CCDA", linecolor="#D9CCDA")
+        hoverlabel=dict(bgcolor="white", font_size=12, bordercolor=MINT), separators=",.", **kw)
+    fig.update_xaxes(gridcolor=GRID, zerolinecolor="#C9DCE6", linecolor="#C9DCE6")
+    fig.update_yaxes(gridcolor=GRID, zerolinecolor="#C9DCE6", linecolor="#C9DCE6")
     return fig
 
 
@@ -315,12 +302,27 @@ def gauge(proba, threshold):
     return fig
 
 
+# Gradasi warna batang: peringkat 1 (nilai terbesar) paling tua -> peringkat 5 paling muda
+BIRU_GRADASI = ["#1F4E79", "#2E6E9E", "#4A8BB8", "#7FB0D2", "#B5D3E7"]
+MERAH_GRADASI = ["#9E1F1F", "#C23B3B", "#D96666", "#E89393", "#F2BDBD"]
+
+
+def warna_peringkat(nilai, gradasi):
+    """Beri warna sesuai peringkat |nilai|: terbesar = warna paling tua."""
+    urut = sorted(range(len(nilai)), key=lambda i: -abs(nilai[i]))
+    warna = [None] * len(nilai)
+    for r, i in enumerate(urut):
+        warna[i] = gradasi[min(r, len(gradasi) - 1)]
+    return warna
+
+
 def shap_bar(shap_vals, title="Variable Importance (SHAP)", height=320, short=False):
     s = pd.Series(shap_vals).reindex(FEATURES)
     s = s.reindex(s.abs().sort_values(ascending=True).index)
     labels = list(s.index) if short else [FEATURE_NAMES[f] for f in s.index]
     fig = go.Figure(go.Bar(
-        x=s.values, y=labels, orientation="h", marker=dict(color=[RED if v > 0 else PLUM for v in s.values], cornerradius=4),
+        x=s.values, y=labels, orientation="h", marker=dict(color=[m if v > 0 else b for v, m, b in zip(s.values, warna_peringkat(list(s.values), MERAH_GRADASI),
+                                                                 warna_peringkat(list(s.values), BIRU_GRADASI))], cornerradius=4),
         text=[fnum(v, 3) for v in s.values], textposition="outside", cliponaxis=False,
         hovertemplate="%{y}<br>Nilai SHAP: %{x:.4f}<extra></extra>"))
     fig.add_vline(x=0, line_color=NAVY, line_width=1)
@@ -332,7 +334,7 @@ def shap_bar(shap_vals, title="Variable Importance (SHAP)", height=320, short=Fa
 def importance_bar(variabel, nilai, title):
     d = pd.DataFrame({"v": variabel, "n": nilai}).sort_values("n")
     fig = go.Figure(go.Bar(
-        x=d["n"], y=[FEATURE_NAMES[v] for v in d["v"]], orientation="h", marker=dict(color=PLUM, cornerradius=4),
+        x=d["n"], y=[FEATURE_NAMES[v] for v in d["v"]], orientation="h", marker=dict(color=warna_peringkat(list(d["n"]), BIRU_GRADASI), cornerradius=4),
         text=[fnum(v, 4) for v in d["n"]], textposition="outside", cliponaxis=False,
         hovertemplate="%{y}<br>Rata-rata |SHAP|: %{x:.4f}<extra></extra>"))
     fig.update_xaxes(title="Rata-rata nilai absolut SHAP", range=[0, d["n"].max() * 1.22])
@@ -343,7 +345,7 @@ def status_donut(n_fd, n_nfd):
     fig = go.Figure(go.Pie(labels=[POS_LABEL, NEG_LABEL], values=[n_fd, n_nfd], hole=0.62, sort=False,
                            marker=dict(colors=[RED, GREEN], line=dict(color="white", width=2)),
                            textinfo="value+percent", hovertemplate="%{label}: %{value} (%{percent})<extra></extra>"))
-    fig.add_annotation(text=f"<b>{n_fd + n_nfd}</b><br>baris data", showarrow=False, font=dict(size=14, color=NAVY))
+    fig.add_annotation(text=f"<b>{n_fd + n_nfd}</b><br>tahun data", showarrow=False, font=dict(size=14, color=NAVY))
     return layout(fig, height=320, title="Ringkasan Klasifikasi", legend=dict(orientation="h", y=-0.08, x=0.5, xanchor="center"))
 
 
@@ -419,7 +421,7 @@ def prediksi_semua():
 # 5. HALAMAN: HOME
 # =====================================================================================
 def page_home():
-    page_title("Dashboard Prediksi Financial Distress", "Sektor Consumer Non-Cyclicals (BEI) — model GBDT + Optuna")
+    page_title("Dashboard Prediksi Financial Distress")
 
     c1, c2 = st.columns([1.25, 1], gap="large")
     with c1:
@@ -433,7 +435,7 @@ def page_home():
         if HERO_IMG.exists():
             b64 = base64.b64encode(HERO_IMG.read_bytes()).decode()
             st.markdown(f'<img src="data:image/jpeg;base64,{b64}" style="width:100%;max-height:360px;object-fit:cover;'
-                        f'border-radius:24px;border:1px solid {LAVENDER};" alt="Sektor Consumer Non-Cyclicals">',
+                        f'border-radius:24px;border:1px solid {MINT};" alt="Sektor Consumer Non-Cyclicals">',
                         unsafe_allow_html=True)
 
     section("Tujuan Sistem")
@@ -507,7 +509,7 @@ def home_perbandingan():
 
     c1, c2 = st.columns([1.4, 1], gap="large")
     with c1:
-        colors = {1: LAVENDER, 2: SAGE, 3: PLUM, 4: "#5F8F88"}
+        colors = {1: "#B5D3E7", 2: "#7FB0D2", 3: "#2E6E9E", 4: "#1F4E79"}
         names = ["F1-Score", "Recall", "Precision", "Accuracy", "ROC-AUC"]
         fig = go.Figure()
         for _, r in ev.sort_values("ID").iterrows():
@@ -520,7 +522,7 @@ def home_perbandingan():
     with c2:
         z = [[int(best.TP), int(best.FN)], [int(best.FP), int(best.TN)]]
         fig = go.Figure(go.Heatmap(z=z, x=["Prediksi FD", "Prediksi NFD"], y=["Aktual FD", "Aktual NFD"],
-                                   colorscale=[[0, "#F3EDF3"], [1, PLUM]], showscale=False, xgap=3, ygap=3,
+                                   colorscale=[[0, "#EEF5F9"], [1, PRIMARY]], showscale=False, xgap=3, ygap=3,
                                    text=[[f"TP<br><b>{z[0][0]}</b>", f"FN<br><b>{z[0][1]}</b>"],
                                          [f"FP<br><b>{z[1][0]}</b>", f"TN<br><b>{z[1][1]}</b>"]],
                                    texttemplate="%{text}", textfont=dict(size=16), hovertemplate="%{y} · %{x}: %{z}<extra></extra>"))
@@ -558,7 +560,7 @@ def home_clustering():
         ct = pd.crosstab(df["Klasifikasi Zmijewski"], df["Label K-Medoids"]).reindex(
             index=[POS_LABEL, NEG_LABEL], columns=[POS_LABEL, NEG_LABEL], fill_value=0)
         fig = go.Figure(go.Heatmap(z=ct.values, x=["K-Medoids: FD", "K-Medoids: NFD"], y=["Zmijewski: FD", "Zmijewski: NFD"],
-                                   colorscale=[[0, "#F3EDF3"], [1, PLUM]], showscale=False, text=ct.values,
+                                   colorscale=[[0, "#EEF5F9"], [1, PRIMARY]], showscale=False, text=ct.values,
                                    texttemplate="<b>%{text}</b>", textfont=dict(size=18), xgap=3, ygap=3,
                                    hovertemplate="%{y} · %{x}: %{z}<extra></extra>"))
         fig.update_yaxes(autorange="reversed")
@@ -569,14 +571,7 @@ def home_clustering():
 
 def home_shap():
     sd = load_excel()["SHAP GLOBAL"].sort_values("Peringkat Kontribusi")
-    c1, c2 = st.columns([1.2, 1], gap="large")
-    with c1:
-        chart(importance_bar(sd["Variabel"], sd["Mean Absolute SHAP Value"], "Variable Importance Model Terbaik (SHAP)"))
-    with c2:
-        t = pd.DataFrame({"Peringkat": sd["Peringkat Kontribusi"].astype(int).values, "Variabel": sd["Variabel"].values,
-                          "Rata-rata |SHAP|": [fnum(v, 4) for v in sd["Mean Absolute SHAP Value"]],
-                          "Arah kontribusi": sd["Arah Kontribusi (skala Z-Score)"].values})
-        show(html_table(t, num_cols=("Rata-rata |SHAP|",)))
+    chart(importance_bar(sd["Variabel"], sd["Mean Absolute SHAP Value"], "Variable Importance Model Terbaik (SHAP)"))
     text("Nilai SHAP positif berarti variabel tersebut mendorong naiknya probabilitas financial distress, sedangkan nilai SHAP "
          "negatif berarti menurunkan probabilitas financial distress. Dihitung pada data testing 2025.", "small")
 
@@ -584,37 +579,29 @@ def home_shap():
 def home_detail_model():
     pm, hp = parameter_model()
     x = load_excel()
-    c1, c2 = st.columns(2, gap="large")
+    c1, c2 = st.columns([1, 1.5], gap="large")
     with c1:
         t = pd.DataFrame([[k, fnum(v, 4) if isinstance(v, float) else v] for k, v in hp.items()],
                          columns=["Hyperparameter terbaik (Optuna)", "Nilai"])
         show(html_table(t, num_cols=("Nilai",)))
     with c2:
-        t = pd.DataFrame({"Variabel": FEATURES,
-                          "Rata-rata data latih": [fnum(float(pm[f"MEAN_{f}"]), 4) for f in FEATURES],
-                          "Simpangan baku data latih": [fnum(float(pm[f"STD_{f}"]), 4) for f in FEATURES]})
-        show(html_table(t, num_cols=("Rata-rata data latih", "Simpangan baku data latih")))
-        text(f"Data latih: 2023–2024 (216 observasi). Data uji: 2025 (108 observasi). Klasifikasi Financial Distress bila "
-             f"probabilitas ≥ {fnum(threshold(), 2)}.", "small")
-    best_id = int(float(pm["BEST_ID"]))
-    lc = x["LEARNING CURVE"]
-    lc = lc[lc["ID"] == best_id]
-    fig = go.Figure()
-    fig.add_scatter(x=lc["Iterasi"], y=lc["Train Logloss"], name="Data latih", line=dict(color=PLUM, width=2))
-    fig.add_scatter(x=lc["Iterasi"], y=lc["Validation Logloss"], name="Data uji 2025", line=dict(color=YELLOW, width=2))
-    fig.update_xaxes(title="Jumlah pohon")
-    fig.update_yaxes(title="Logloss")
-    chart(layout(fig, height=330, title="Kurva Logloss Model Terbaik", hovermode="x unified", legend=dict(orientation="h", y=-0.2)))
+        best_id = int(float(pm["BEST_ID"]))
+        lc = x["LEARNING CURVE"]
+        lc = lc[lc["ID"] == best_id]
+        fig = go.Figure()
+        fig.add_scatter(x=lc["Iterasi"], y=lc["Train Logloss"], name="Data latih", line=dict(color=PRIMARY, width=2))
+        fig.add_scatter(x=lc["Iterasi"], y=lc["Validation Logloss"], name="Data uji 2025", line=dict(color=YELLOW, width=2))
+        fig.update_xaxes(title="Jumlah pohon")
+        fig.update_yaxes(title="Logloss")
+        chart(layout(fig, height=330, title="Kurva Logloss Model Terbaik", hovermode="x unified", legend=dict(orientation="h", y=-0.2)))
 
 
 def home_data_excel():
-    x = load_excel()
-    text(f"Seluruh sheet pada file <b>{EXCEL_PATH.name}</b> dapat dilihat di sini.")
-    sheet = st.selectbox("Pilih sheet", list(x.keys()), key="sheet_excel")
-    d = x[sheet].copy()
+    d = load_excel()["DATA ASLI"].copy()
     d = d.loc[:, ~d.columns.astype(str).str.startswith("Unnamed")].dropna(how="all")
     for c in d.columns[d.dtypes == object]:
         d[c] = d[c].map(lambda v: "" if pd.isna(v) else str(v))
+    text("Data asli laporan keuangan perusahaan sektor Consumer Non-Cyclicals tahun 2023–2025 (sheet <b>DATA ASLI</b>).")
     st.dataframe(d, hide_index=True, width="stretch", height=420)
     text(f"{len(d)} baris · {d.shape[1]} kolom", "small")
 
@@ -672,19 +659,6 @@ def page_prediksi():
             "card-soft")
     with c3:
         chart(shap_bar(sv, title="Variable Importance (SHAP)", height=330))
-
-    section("Interpretasi Rasio Keuangan")
-    text("Dashboard menampilkan variabel yang perlu mendapat perhatian khusus beserta artinya.")
-    urut = sorted(FEATURES, key=lambda f: -abs(sv[f]))
-    rows = [{"Variabel": FEATURE_NAMES[f], "Nilai": fnum(vals[f], 4), "Nilai SHAP": fnum(sv[f], 4),
-             "Status": '<span class="badge fd">Perlu perhatian</span>' if sv[f] > 0 else '<span class="badge nfd">Kondisi sehat</span>',
-             "Arti": INTERP_RISK[f] if sv[f] > 0 else INTERP_HEALTHY[f]} for f in urut]
-    show(html_table(pd.DataFrame(rows), num_cols=("Nilai", "Nilai SHAP")))
-    teratas = ", ".join(f"<b>{FEATURE_NAMES[f]}</b>" for f in urut[:2])
-    text(f"Variabel yang paling berpengaruh pada hasil prediksi perusahaan yang dianalisis ditentukan berdasarkan nilai SHAP "
-         f"model. Variabel teratas: {teratas}.")
-    text("Status <b>Perlu perhatian</b> diberikan bila nilai SHAP variabel positif (mendorong naiknya probabilitas financial "
-         "distress); <b>Kondisi sehat</b> bila nilai SHAP negatif.", "small")
 
     c1, c2 = st.columns(2, gap="large")
     with c1:
@@ -779,7 +753,7 @@ def page_investor():
         fig.add_hline(y=thr, line_dash="dash", line_color=NAVY, line_width=1,
                       annotation_text=f"Batas klasifikasi {fnum(thr, 2)}", annotation_position="top left")
         fig.add_scatter(x=[str(y) for y in p.index], y=p.values, mode="lines+markers+text",
-                        line=dict(color=PLUM, width=3), marker=dict(size=12, color=PLUM, line=dict(color="white", width=2)),
+                        line=dict(color=PRIMARY, width=3), marker=dict(size=12, color=PRIMARY, line=dict(color="white", width=2)),
                         text=[fnum(v, 4) for v in p.values], textposition="top center",
                         hovertemplate="Tahun %{x}<br>Probabilitas: %{y:.4f}<extra></extra>")
         fig.update_yaxes(range=[-0.05, 1.05], title="Probabilitas Financial Distress")
@@ -798,7 +772,7 @@ def page_investor():
 
     section("Variabel Berpengaruh")
     text("Grafik SHAP per tahun, menunjukkan variabel yang paling mendorong hasil prediksi. Batang merah mendorong naiknya "
-         "probabilitas financial distress, batang ungu menurunkannya.", "small")
+         "probabilitas financial distress, batang biru menurunkannya.", "small")
     cols = st.columns(3)
     for col, y in zip(cols, YEARS):
         with col:
@@ -809,13 +783,18 @@ def page_investor():
 # 8. HALAMAN: INPUT EXCEL
 # =====================================================================================
 KOLOM_WAJIB = ["Kode Saham", "Tahun", *FEATURES]
-_SIDE = Side(style="thin", color="AF8EB1")
+MAKS_TAHUN = 3
+# Contoh fiktif: satu perusahaan, tiga tahun (tahun boleh diisi bebas sesuai periode laporan keuangan)
+CONTOH_INPUT = [["ABCD", 2026, 1.59, 0.06, 0.80, 0.07, 0.97],
+                ["ABCD", 2027, 1.42, 0.05, 0.85, 0.06, 0.95],
+                ["ABCD", 2028, 1.35, 0.04, 0.92, 0.05, 0.91]]
+_SIDE = Side(style="thin", color="9BCEC1")
 
 
 def gaya_sheet(ws, n_cols):
     for j in range(1, n_cols + 1):
         c = ws.cell(1, j)
-        c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="774D78")
+        c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="67A2C5")
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         w = max(len(str(ws.cell(r, j).value or "")) for r in range(1, ws.max_row + 1)) + 3
         ws.column_dimensions[get_column_letter(j)].width = min(max(w, 11), 40)
@@ -831,8 +810,8 @@ def template_excel():
     ws = wb.active
     ws.title = "DATA"
     ws.append(KOLOM_WAJIB)
-    for y in [2025, 2024, 2023]:
-        ws.append(["ABCD", y, 1.59, 0.06, 0.80, 0.07, 0.97])
+    for row in CONTOH_INPUT:
+        ws.append(row)
     gaya_sheet(ws, len(KOLOM_WAJIB))
     buf = io.BytesIO()
     wb.save(buf)
@@ -865,16 +844,20 @@ def validasi(raw):
     if salah:
         err.append("Terdapat nilai kosong atau bukan angka pada kolom variabel: perbaiki data lalu unggah ulang. ("
                    + ", ".join(salah[:12]) + ("…" if len(salah) > 12 else "") + ")")
+    kode = sorted(set(df.loc[~kosong_kode, "Kode Saham"]))
+    if len(kode) > 1:
+        err.append(f"File hanya boleh berisi satu perusahaan (satu Kode Saham). Ditemukan: {', '.join(kode[:10])}.")
+    if len(df) > MAKS_TAHUN:
+        err.append(f"Setiap perusahaan maksimal tiga tahun data. File berisi {len(df)} baris.")
     th = pd.to_numeric(df["Tahun"], errors="coerce")
-    salah_th = list(baris[th.isna() | ~th.isin(YEARS)])
+    salah_th = list(baris[th.isna() | (th % 1 != 0) | (th < 1900) | (th > 2100)])
     if salah_th:
-        err.append(f"Hanya bisa tiga tahun: kolom Tahun harus 2023, 2024, atau 2025. (Baris Excel: {salah_th[:10]})")
+        err.append(f"Kolom Tahun harus berisi angka tahun yang valid, contoh 2026. (Baris Excel: {salah_th[:10]})")
     else:
         df["Tahun"] = th.astype(int)
-        dup = df[df.duplicated(["Kode Saham", "Tahun"], keep=False)]
-        if not dup.empty:
-            err.append("Terdapat data ganda untuk Kode Saham dan Tahun yang sama: "
-                       + ", ".join(sorted({f"{k} {t}" for k, t in zip(dup["Kode Saham"], dup["Tahun"])})[:10]) + ".")
+        dup = sorted(set(df.loc[df.duplicated("Tahun", keep=False), "Tahun"]))
+        if dup:
+            err.append(f"Terdapat tahun yang sama lebih dari sekali: {', '.join(map(str, dup))}.")
     return (None if err else df.reset_index(drop=True)), err
 
 
@@ -894,21 +877,23 @@ def excel_hasil(res):
 
 
 def page_input_excel():
-    page_title("Input Excel", "Gunakan tab ini untuk memprediksi banyak perusahaan sekaligus dengan mengunggah file Excel "
-                              "berisi variabel keuangan.")
+    page_title("Input Excel", "Gunakan tab ini untuk memprediksi satu perusahaan dengan mengunggah file Excel berisi "
+                              "variabel keuangan maksimal tiga tahun.")
     c1, c2 = st.columns([1.5, 1], gap="large")
     with c1:
         section("Format File Excel")
         show(bullets(["Format file: <b>.xlsx</b>; data berada pada sheet pertama dengan baris pertama sebagai nama kolom.",
-                      "Nama kolom harus sama persis dengan tabel berikut. Setiap baris mewakili satu perusahaan pada satu tahun.",
-                      "<b>Hanya bisa tiga tahun</b> (2023, 2024, dan 2025)."]))
+                      "Nama kolom harus sama persis dengan tabel berikut. Setiap baris mewakili satu tahun data perusahaan.",
+                      "<b>Hanya satu perusahaan dan maksimal tiga tahun.</b> Tahun dapat diisi sesuai periode laporan keuangan "
+                      "yang ingin diprediksi."]))
         st.write("")
-        contoh = pd.DataFrame([["ABCD", y, "1,59", "0,06", "0,80", "0,07", "0,97"] for y in [2025, 2024, 2023]], columns=KOLOM_WAJIB)
+        contoh = pd.DataFrame([[r[0], r[1], *[fnum(v, 2) for v in r[2:]]] for r in CONTOH_INPUT], columns=KOLOM_WAJIB)
         show(html_table(contoh, num_cols=tuple(FEATURES)))
         text("Baris di atas hanya contoh format (kode saham fiktif). Nilai variabel diisi dalam bentuk desimal.", "small")
     with c2:
         section("Langkah Penggunaan")
-        show(steps(["Siapkan file Excel sesuai format di atas. Nilai variabel harus berupa angka dan tidak boleh kosong.",
+        show(steps(["Siapkan file Excel berisi satu perusahaan (maksimal tiga tahun) sesuai format di atas. Nilai variabel "
+                    "harus berupa angka dan tidak boleh kosong.",
                     "Klik <b>Unggah File</b> lalu pilih file Excel Anda.",
                     "Periksa <b>Pratinjau Data</b> untuk memastikan data terbaca dengan benar.",
                     "Klik tombol <b>Prediksi</b> untuk menjalankan model pada seluruh baris data.",
@@ -962,8 +947,8 @@ def page_input_excel():
         chart(status_donut(n_fd, len(res) - n_fd))
     with c2:
         chart(importance_bar(FEATURES, [res[f"SHAP_{f}"].abs().mean() for f in FEATURES], "Variable Importance (SHAP)"))
-    text(f"<b>{n_fd}</b> baris diklasifikasikan Financial Distress dan <b>{len(res) - n_fd}</b> baris Non-Financial Distress, "
-         f"dari {res['Kode Saham'].nunique()} perusahaan.")
+    text(f"Perusahaan <b>{esc(res['Kode Saham'].iloc[0])}</b>: <b>{n_fd}</b> tahun diklasifikasikan Financial Distress dan "
+         f"<b>{len(res) - n_fd}</b> tahun Non-Financial Distress, dari {len(res)} tahun data.")
 
     keluar = res[["Kode Saham", "Tahun", *FEATURES, "Probabilitas Financial Distress", "Klasifikasi"]]
     st.download_button("Unduh Hasil", excel_hasil(keluar), file_name="hasil_prediksi_financial_distress.xlsx",
@@ -987,7 +972,7 @@ def page_panduan():
         card(steps(["Masukkan nilai PBV, CFO, DER, ROE, dan TATO perusahaan pada kolom yang tersedia, dalam bentuk desimal.",
                     "Klik tombol <b>Prediksi</b> untuk melihat hasil. Hasilnya berupa Probabilitas Financial Distress dan "
                     "Klasifikasi (Financial Distress atau Non-Financial Distress).",
-                    "Baca interpretasi rasio, rekomendasi untuk perusahaan, dan catatan untuk investor yang ditampilkan di bawah hasil.",
+                    "Baca rekomendasi untuk perusahaan dan catatan untuk investor yang ditampilkan di bawah hasil.",
                     shap_txt]))
     with c2:
         section("2. Tab Analisis Investor")
@@ -1000,12 +985,15 @@ def page_panduan():
     c1, c2 = st.columns(2, gap="large")
     with c1:
         section("3. Tab Input Excel")
-        card(steps(["Siapkan file .xlsx dengan kolom Kode Saham, Tahun, PBV, CFO, DER, ROE, dan TATO, dengan nilai berupa "
-                    "angka desimal.",
+        card(steps(["Siapkan file .xlsx berisi satu perusahaan dengan kolom Kode Saham, Tahun, PBV, CFO, DER, ROE, dan TATO, "
+                    "maksimal tiga tahun data. Tahun dapat diisi sesuai periode laporan keuangan yang ingin diprediksi, dan nilai "
+                    "variabel berupa angka desimal.",
                     "Unggah file, periksa pratinjau data, lalu klik tombol <b>Prediksi</b>.",
-                    "Lihat tabel probabilitas dan klasifikasi untuk setiap perusahaan, lalu klik <b>Unduh Hasil</b> bila ingin "
+                    "Lihat tabel probabilitas dan klasifikasi untuk setiap tahun, lalu klik <b>Unduh Hasil</b> bila ingin "
                     "menyimpannya.",
-                    shap_txt]))
+                    "Grafik <b>Variable Importance</b> (berbasis nilai SHAP) menampilkan rata-rata besar pengaruh setiap variabel "
+                    "terhadap prediksi model GBDT pada data yang diunggah, diurutkan dari yang tertinggi hingga terendah. "
+                    "Semakin panjang batang, semakin besar pengaruh variabel tersebut terhadap hasil prediksi."]))
     with c2:
         section("4. Catatan Penggunaan")
         card(bullets(["Gunakan hasil dashboard sebagai alat bantu screening awal dalam analisis risiko keuangan perusahaan, "
@@ -1017,14 +1005,29 @@ def page_panduan():
 # =====================================================================================
 # 10. HALAMAN: PROFIL PENULIS
 # =====================================================================================
+def foto_profil():
+    """Cari file foto profil (huruf besar/kecil tidak berpengaruh). Kembalikan (bytes, mime) atau None."""
+    nama = {n.lower(): n for n in FOTO_PROFIL_NAMA}
+    for f in BASE_DIR.iterdir():
+        if f.is_file() and f.name.lower() in nama:
+            return f.read_bytes(), ("image/png" if f.suffix.lower() == ".png" else "image/jpeg")
+    return None
+
+
 def page_profil():
-    page_title("Profil Penulis", "Identitas penulis dan pembimbing")
+    page_title("Profil Penulis")
     c1, c2 = st.columns([1, 2], gap="large")
     with c1:
-        show(f'<div class="card" style="text-align:center">'
-             f'<div style="width:110px;height:110px;border-radius:50%;margin:6px auto 14px auto;background:linear-gradient(135deg,'
-             f'{PLUM},{DARK_BLUE});color:#fff;font-size:40px;font-weight:800;display:flex;align-items:center;'
-             f'justify-content:center;border:5px solid {LAVENDER}">AP</div>'
+        gaya = (f"width:130px;height:130px;border-radius:50%;margin:6px auto 14px auto;border:5px solid {MINT};"
+                f"box-shadow:0 6px 18px rgba(63,125,163,.25);")
+        foto = foto_profil()
+        if foto:
+            b64 = base64.b64encode(foto[0]).decode()
+            avatar = f'<img src="data:{foto[1]};base64,{b64}" alt="Foto penulis" style="{gaya}object-fit:cover;display:block;">'
+        else:
+            avatar = (f'<div style="{gaya}background:linear-gradient(135deg,{PRIMARY},{DARK_BLUE});color:#fff;font-size:44px;'
+                      f'font-weight:800;display:flex;align-items:center;justify-content:center">AP</div>')
+        show(f'<div class="card" style="text-align:center">{avatar}'
              f'<h3 style="margin:0">Artika Putri Rahmawati</h3><div class="small" style="margin-top:4px">NRP 2043231050</div>'
              f'<div style="margin-top:10px"><span class="badge info">Statistika Bisnis</span></div>'
              f'<div class="small" style="margin-top:10px">Fakultas Vokasi<br>Institut Teknologi Sepuluh Nopember (ITS)</div></div>')
@@ -1050,7 +1053,7 @@ def main():
     with kiri:
         show('<div class="topbar"><div class="logo">📊</div><div>'
              '<div class="t1">Financial Distress Prediction Dashboard</div>'
-             '<div class="t2">Consumer Non-Cyclicals · Bursa Efek Indonesia · GBDT + Optuna</div></div></div>')
+           )
     with kanan:
         show('<div class="nav-label">Menu navigasi</div>')
         halaman = st.selectbox("Menu navigasi", PAGES, key="nav", label_visibility="collapsed")
