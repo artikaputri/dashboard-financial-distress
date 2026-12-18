@@ -59,7 +59,7 @@ FEATURE_DESC = {
     "ROE": "Laba bersih dibagi total ekuitas",
     "TATO": "Penjualan dibagi total aset",
 }
-FEATURE_GROUP = {"PBV": "Nilai Pasar", "CFO": "Arus Kas", "DER": "Leverage", "ROE": "Profitabilitas", "TATO": "Aktivitas"}
+FEATURE_GROUP = {"PBV": "Nilai Pasar", "CFO": "Likuiditas", "DER": "Leverage", "ROE": "Profitabilitas", "TATO": "Aktivitas"}
 POS_LABEL, NEG_LABEL = "Financial Distress", "Non-Financial Distress"
 YEARS, TRAIN_YEARS, TEST_YEAR = [2023, 2024, 2025], [2023, 2024], 2025
 RAW_COLS = {"PBV (X1)": "PBV", "CFO(X2)": "CFO", "DER(X3)": "DER", "ROE (X4)": "ROE", "TATO (X5)": "TATO"}
@@ -428,7 +428,7 @@ def page_home():
         show('<div class="hero"><div class="hi">Halo, selamat datang di Dashboard Deteksi Dini Financial Distress!</div>'
              '<h1>Mau tahu apakah sebuah perusahaan berisiko mengalami kesulitan keuangan?</h1>'
              '<p>Dashboard ini dibuat untuk membantu menilai kondisi keuangan perusahaan sektor Consumer Non-Cyclicals yang '
-             'terdaftar di Bursa Efek Indonesia. Dengan model machine learning berbasis Gradient Boosting Decision Tree (GBDT), '
+             'terdaftar di Bursa Efek Indonesia. Dengan model machine learning berbasis Gradient Boosting Decision Trees (GBDT), '
              'dashboard ini memprediksi kemungkinan perusahaan mengalami financial distress. Hasilnya dapat dipakai analis, '
              'investor, kreditor, dan manajemen untuk mengenali risiko lebih awal.</p></div>')
     with c2:
@@ -449,10 +449,10 @@ def page_home():
 
     section("Ringkasan Model")
     rm = pd.DataFrame([
-        ["Algoritma", "Gradient Boosting Decision Tree (GBDT)"],
-        ["Tuning hyperparameter", "Optuna"],
+        ["Algoritma", "Gradient Boosting Decision Trees (GBDT)"],
+        ["Tuning hyperparameter", "Optuna (Tree-structured Parzen Estimator / TPE, 50 trial)"],
         ["Pelabelan financial distress", "K-Medoids Clustering (unsupervised learning)"],
-        ["Validasi", "5-fold cross-validation"],
+        ["Validasi", "Stratified 5-Fold Cross Validation"],
         ["Variabel input", "Price to Book Value (PBV), Cash Flow from Operations (CFO), Debt to Equity Ratio (DER), "
                            "Return on Equity (ROE), Total Asset Turnover (TATO)"],
         ["Sektor", "Consumer Non-Cyclicals (Bursa Efek Indonesia)"],
@@ -478,6 +478,12 @@ def page_home():
         home_data_excel()
 
 
+NAMA_MODEL = {1: ("Gradient Boosting Decision Trees", "Zmijewski"), 2: ("Extreme Gradient Boosting", "Zmijewski"),
+              3: ("Gradient Boosting Decision Trees", "K-Medoids"), 4: ("Extreme Gradient Boosting", "K-Medoids")}
+NAMA_SINGKAT = {1: "GBDT – Zmijewski", 2: "XGBoost – Zmijewski", 3: "GBDT – K-Medoids", 4: "XGBoost – K-Medoids"}
+METRIK_BAB4 = {"Accuracy": "Akurasi", "Precision": "Presisi", "Recall": "Sensitivitas", "F1-Score": "F1-Score", "ROC-AUC": "AUC"}
+
+
 def home_perbandingan():
     x = load_excel()
     ev = x["HASIL MODEL"].sort_values("Peringkat")
@@ -485,39 +491,35 @@ def home_perbandingan():
     best = ev[ev["ID"] == best_id].iloc[0]
     k = st.columns(4)
     with k[0]:
-        kpi("F1-Score", fnum(best["F1-Score"], 4), "model terbaik · testing 2025", accent=True)
+        kpi("F1-Score", fpct(best["F1-Score"]), "model terbaik · testing 2025", accent=True)
     with k[1]:
         kpi("Akurasi", fpct(best["Accuracy"]), "testing 2025")
     with k[2]:
-        kpi("Recall", fnum(best["Recall"], 4), "kelas Financial Distress")
+        kpi("Sensitivitas (Recall)", fpct(best["Recall"]), "kelas Financial Distress")
     with k[3]:
-        kpi("ROC-AUC", fnum(best["ROC-AUC"], 4), "testing 2025")
+        kpi("AUC (ROC)", fpct(best["ROC-AUC"]), "testing 2025")
     st.write("")
-    text("Empat skenario eksperimen dievaluasi pada data testing 2025. Model terbaik dipilih berurutan berdasarkan "
-         "<b>F1-Score, Recall, PR-AUC, ROC-AUC, Akurasi, lalu Spesifisitas</b>.")
-    metrik = {"Accuracy": "Akurasi", "Precision": "Presisi", "Recall": "Recall", "Specificity": "Spesifisitas",
-              "F1-Score": "F1-Score", "ROC-AUC": "ROC-AUC", "PR-AUC": "PR-AUC"}
-    smote = {1: "Ya", 2: "Ya", 3: "Tidak", 4: "Tidak"}
-    tbl = pd.DataFrame({"Peringkat": ev["Peringkat"].astype(int).values,
-                        "Skenario": [n.split(": ")[1] for n in ev["Eksperimen"]],
-                        "SMOTE": [smote[int(i)] for i in ev["ID"]]})
-    for m, lab in metrik.items():
-        tbl[lab] = [fnum(v, 4) for v in ev[m]]
-    tbl["Skenario"] = [f'<span class="badge info">{s} (terbaik)</span>' if int(i) == best_id else s
-                       for s, i in zip(tbl["Skenario"], ev["ID"])]
-    show(html_table(tbl, num_cols=tuple(metrik.values())))
+    text("Hasil evaluasi keempat model pada data testing tahun 2025. Pemilihan model terbaik dilakukan dengan <b>F1-Score</b> "
+         "sebagai metrik utama, karena F1-Score mempertimbangkan keseimbangan antara presisi dan sensitivitas dalam mendeteksi "
+         "perusahaan financial distress. Metrik lainnya digunakan sebagai pembanding apabila terdapat nilai F1-Score yang sama.")
+    tbl = pd.DataFrame({"Model": [NAMA_MODEL[int(i)][0] for i in ev["ID"]],
+                        "Pelabelan": [NAMA_MODEL[int(i)][1] for i in ev["ID"]]})
+    for m, lab in METRIK_BAB4.items():
+        tbl[lab] = [fpct(v) for v in ev[m]]
+    tbl["Model"] = [f'<span class="badge info">{s} (terbaik)</span>' if int(i) == best_id else s
+                    for s, i in zip(tbl["Model"], ev["ID"])]
+    show(html_table(tbl, num_cols=tuple(METRIK_BAB4.values())))
 
     c1, c2 = st.columns([1.4, 1], gap="large")
     with c1:
         colors = {1: "#B5D3E7", 2: "#7FB0D2", 3: "#2E6E9E", 4: "#1F4E79"}
-        names = ["F1-Score", "Recall", "Precision", "Accuracy", "ROC-AUC"]
         fig = go.Figure()
         for _, r in ev.sort_values("ID").iterrows():
-            fig.add_bar(name=r["Eksperimen"].split(": ")[1], x=["F1-Score", "Recall", "Presisi", "Akurasi", "ROC-AUC"],
-                        y=[r[n] for n in names], marker=dict(color=colors[int(r["ID"])], cornerradius=4),
-                        hovertemplate="%{x}: %{y:.4f}<extra>%{fullData.name}</extra>")
-        fig.update_yaxes(range=[0.6, 1.02], title="Nilai metrik")
-        chart(layout(fig, height=380, title="Metrik Testing 2025 per Skenario", barmode="group",
+            fig.add_bar(name=NAMA_SINGKAT[int(r["ID"])], x=list(METRIK_BAB4.values()),
+                        y=[100 * r[m] for m in METRIK_BAB4], marker=dict(color=colors[int(r["ID"])], cornerradius=4),
+                        hovertemplate="%{x}: %{y:.2f}%<extra>%{fullData.name}</extra>")
+        fig.update_yaxes(range=[60, 102], title="Nilai metrik (%)", ticksuffix="%")
+        chart(layout(fig, height=380, title="Metrik Testing 2025 per Model", barmode="group",
                      legend=dict(orientation="h", y=-0.15, x=0.5, xanchor="center")))
     with c2:
         z = [[int(best.TP), int(best.FN)], [int(best.FP), int(best.TN)]]
@@ -527,9 +529,9 @@ def home_perbandingan():
                                          [f"FP<br><b>{z[1][0]}</b>", f"TN<br><b>{z[1][1]}</b>"]],
                                    texttemplate="%{text}", textfont=dict(size=16), hovertemplate="%{y} · %{x}: %{z}<extra></extra>"))
         fig.update_yaxes(autorange="reversed")
-        chart(layout(fig, height=380, title="Confusion Matrix Model Terbaik"))
-    text("FD = Financial Distress, NFD = Non-Financial Distress. Skenario Zmijewski dan K-Medoids memprediksi label target "
-         "yang berbeda.", "small")
+        chart(layout(fig, height=380, title="Confusion Matrix GBDT Pelabelan K-Medoids"))
+    text("FD = Financial Distress, NFD = Non-Financial Distress. Model dengan pelabelan Zmijewski dan K-Medoids memprediksi "
+         "label target yang berbeda.", "small")
 
 
 def home_clustering():
@@ -538,11 +540,11 @@ def home_clustering():
     agree = int((df["Label K-Medoids"] == df["Klasifikasi Zmijewski"]).sum())
     k = st.columns(4)
     with k[0]:
-        kpi("Financial Distress (K-Medoids)", str(km.get(POS_LABEL, 0)), "observasi")
+        kpi("Financial Distress (K-Medoids)", str(km.get(POS_LABEL, 0)), f"observasi · {fpct(km.get(POS_LABEL, 0) / len(df), 1)}")
     with k[1]:
-        kpi("Non-Financial Distress (K-Medoids)", str(km.get(NEG_LABEL, 0)), "observasi")
+        kpi("Non-Financial Distress (K-Medoids)", str(km.get(NEG_LABEL, 0)), f"observasi · {fpct(km.get(NEG_LABEL, 0) / len(df), 1)}")
     with k[2]:
-        kpi("Financial Distress (Zmijewski)", str(zm.get(POS_LABEL, 0)), "observasi")
+        kpi("Financial Distress (Zmijewski)", str(zm.get(POS_LABEL, 0)), f"observasi · {fpct(zm.get(POS_LABEL, 0) / len(df), 1)}")
     with k[3]:
         kpi("Kesesuaian label", fpct(agree / len(df)), f"{agree} dari {len(df)} observasi")
     st.write("")
@@ -554,7 +556,7 @@ def home_clustering():
             fig.add_bar(name=lab, x=[str(y) for y in g.index], y=g[lab], marker=dict(color=col, cornerradius=4),
                         text=g[lab], textposition="outside", hovertemplate="%{x}: %{y}<extra>" + lab + "</extra>")
         fig.update_yaxes(title="Jumlah perusahaan", range=[0, g.values.max() * 1.2])
-        chart(layout(fig, height=340, title="Label K-Medoids per Tahun", barmode="group",
+        chart(layout(fig, height=340, title="Status Keuangan per Tahun Berdasarkan Metode K-Medoids", barmode="group",
                      legend=dict(orientation="h", y=-0.15, x=0.5, xanchor="center")))
     with c2:
         ct = pd.crosstab(df["Klasifikasi Zmijewski"], df["Label K-Medoids"]).reindex(
@@ -570,30 +572,44 @@ def home_clustering():
 
 
 def home_shap():
-    sd = load_excel()["SHAP GLOBAL"].sort_values("Peringkat Kontribusi")
-    chart(importance_bar(sd["Variabel"], sd["Mean Absolute SHAP Value"], "Variable Importance Model Terbaik (SHAP)"))
-    text("Nilai SHAP positif berarti variabel tersebut mendorong naiknya probabilitas financial distress, sedangkan nilai SHAP "
-         "negatif berarti menurunkan probabilitas financial distress. Dihitung pada data testing 2025.", "small")
+    sd = load_excel()["SHAP GLOBAL"].sort_values("Peringkat Kontribusi").reset_index(drop=True)
+    chart(importance_bar(sd["Variabel"], sd["Mean Absolute SHAP Value"], "Rata-Rata SHAP Value Pelabelan K-Medoids"))
+    v = [(r["Variabel"], fnum(r["Mean Absolute SHAP Value"], 4)) for _, r in sd.iterrows()]
+    text(f"Rata-rata nilai absolut SHAP pada data testing 2025. Semakin panjang batang, semakin besar kontribusi variabel "
+         f"terhadap prediksi model GBDT. Variabel dengan kontribusi terbesar adalah <b>{FEATURE_NAMES[v[0][0]]}</b> ({v[0][1]}), "
+         f"diikuti <b>{FEATURE_NAMES[v[1][0]]}</b> ({v[1][1]}).", "small")
 
 
 def home_detail_model():
     pm, hp = parameter_model()
     x = load_excel()
+    best_id = int(float(pm["BEST_ID"]))
     c1, c2 = st.columns([1, 1.5], gap="large")
     with c1:
         t = pd.DataFrame([[k, fnum(v, 4) if isinstance(v, float) else v] for k, v in hp.items()],
                          columns=["Hyperparameter terbaik (Optuna)", "Nilai"])
         show(html_table(t, num_cols=("Nilai",)))
     with c2:
-        best_id = int(float(pm["BEST_ID"]))
         lc = x["LEARNING CURVE"]
         lc = lc[lc["ID"] == best_id]
         fig = go.Figure()
-        fig.add_scatter(x=lc["Iterasi"], y=lc["Train Logloss"], name="Data latih", line=dict(color=PRIMARY, width=2))
-        fig.add_scatter(x=lc["Iterasi"], y=lc["Validation Logloss"], name="Data uji 2025", line=dict(color=YELLOW, width=2))
+        fig.add_scatter(x=lc["Iterasi"], y=lc["Train Logloss"], name="Train logloss", line=dict(color=PRIMARY, width=2))
+        fig.add_scatter(x=lc["Iterasi"], y=lc["Validation Logloss"], name="Validation logloss (testing 2025)",
+                        line=dict(color=YELLOW, width=2))
         fig.update_xaxes(title="Jumlah pohon")
         fig.update_yaxes(title="Logloss")
-        chart(layout(fig, height=330, title="Kurva Logloss Model Terbaik", hovermode="x unified", legend=dict(orientation="h", y=-0.2)))
+        fig = layout(fig, height=370, title="Learning Curve Model GBDT Pelabelan K-Medoids", hovermode="x unified",
+                     legend=dict(orientation="h", y=-0.32, x=0.5, xanchor="center"))
+        fig.update_layout(margin=dict(b=40))
+        chart(fig)
+    section("Evaluasi Kinerja Model GBDT Pelabelan K-Medoids")
+    e = x["EVALUASI TRAIN TEST"]
+    e = e[e["ID"] == best_id]
+    t = pd.DataFrame({"Indikator": e["Indikator"].values, "Testing": [fpct(v) for v in e["Testing"]],
+                      "Training": [fpct(v) for v in e["Training"]]})
+    c1, _ = st.columns([1, 1.5])
+    with c1:
+        show(html_table(t, num_cols=("Testing", "Training")))
 
 
 def home_data_excel():
@@ -1052,8 +1068,7 @@ def main():
     kiri, kanan = st.columns([2.2, 1], vertical_alignment="center", gap="medium")
     with kiri:
         show('<div class="topbar"><div class="logo">📊</div><div>'
-             '<div class="t1">Financial Distress Prediction Dashboard</div>'
-           )
+             '<div class="t1">Financial Distress Prediction Dashboard</div></div></div>')
     with kanan:
         show('<div class="nav-label">Menu navigasi</div>')
         halaman = st.selectbox("Menu navigasi", PAGES, key="nav", label_visibility="collapsed")
