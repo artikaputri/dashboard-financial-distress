@@ -12,6 +12,7 @@ sehingga hasilnya identik dengan notebook penelitian.
 """
 import base64
 import html
+import re
 from pathlib import Path
 
 import numpy as np
@@ -183,6 +184,41 @@ ul.clean li { margin-bottom: 6px; line-height: 1.6; }
 .step .n { flex: 0 0 30px; height: 30px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 800;
   display: flex; align-items: center; justify-content: center; font-size: .9rem; }
 .step .t { line-height: 1.6; padding-top: 3px; }
+/* pilihan cara input & kalkulator rasio */
+div[data-testid="stButtonGroup"] { width: 100%; }
+div[data-testid="stButtonGroup"] > div { gap: 10px; flex-wrap: wrap; }
+div[data-testid="stButtonGroup"] button { flex: 1 1 280px; min-height: 58px; border-radius: 14px !important; border: 1.5px solid var(--mint) !important;
+  background: #fff !important; font-weight: 700 !important; color: var(--navy) !important; box-shadow: 0 3px 10px rgba(35,64,90,.06); }
+div[data-testid="stButtonGroup"] button p { font-size: .98rem !important; font-weight: 700 !important; color: var(--navy) !important; }
+div[data-testid="stButtonGroup"] button[kind$="Active"], div[data-testid="stButtonGroup"] button[aria-checked="true"],
+div[data-testid="stButtonGroup"] button[aria-pressed="true"] {
+  background: linear-gradient(120deg, var(--primary), var(--primary-dark)) !important; border-color: transparent !important; }
+div[data-testid="stButtonGroup"] button[kind$="Active"] p, div[data-testid="stButtonGroup"] button[aria-checked="true"] p,
+div[data-testid="stButtonGroup"] button[aria-pressed="true"] p { color: #fff !important; }
+.mode-q { font-size: 1.05rem; font-weight: 800; color: var(--navy); margin: 4px 0 8px 0; }
+.calc-intro { display: flex; gap: 14px; align-items: flex-start; background: linear-gradient(135deg, #EAF4F9 0%, #fff 100%);
+  border: 1px solid var(--mint); border-radius: 18px; padding: 16px 20px; margin: 6px 0 14px 0; }
+.calc-intro .ic { flex: 0 0 44px; height: 44px; border-radius: 12px; background: var(--primary); color: #fff; font-size: 22px;
+  display: flex; align-items: center; justify-content: center; }
+.calc-intro .tt { font-weight: 800; color: var(--navy); margin-bottom: 2px; }
+.calc-intro .dd { font-size: .9rem; color: #34506A; line-height: 1.55; }
+.calc-head { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px 0; }
+.calc-head .ic { width: 34px; height: 34px; border-radius: 10px; background: #E8F5F1; display: flex; align-items: center;
+  justify-content: center; font-size: 18px; }
+.calc-head .tt { font-weight: 800; color: var(--navy); font-size: .98rem; line-height: 1.2; }
+.calc-head .dd { font-size: .76rem; color: var(--muted); }
+.hint { font-size: .76rem; color: var(--primary-dark); margin: -8px 0 10px 2px; font-weight: 600; min-height: 1em; }
+.hint.err { color: #B12F2F; }
+.ratio-card { background: #fff; border: 1px solid var(--mint); border-radius: 16px; padding: 14px 16px; height: 100%; min-height: 148px;
+  border-top: 5px solid var(--primary); }
+.ratio-card .nm { font-size: .8rem; color: var(--muted); font-weight: 700; }
+.ratio-card .grp { display: inline-block; font-size: .7rem; font-weight: 700; color: var(--primary-dark); background: #EAF4F9;
+  border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
+.ratio-card .val { font-size: 1.55rem; font-weight: 800; color: var(--navy); margin: 4px 0 6px 0; font-variant-numeric: tabular-nums; }
+.ratio-card .fm { font-size: .74rem; color: var(--muted); line-height: 1.45; border-top: 1px dashed #D6E7EE; padding-top: 6px; }
+.mini-kpi { background: rgba(255,255,255,.75); border: 1px dashed var(--mint); border-radius: 14px; padding: 10px 14px; }
+.mini-kpi .lbl { font-size: .76rem; color: var(--muted); font-weight: 600; }
+.mini-kpi .val { font-size: 1.05rem; font-weight: 800; color: var(--navy); }
 @media (max-width: 900px) { .hero h1 { font-size: 1.6rem; } .topbar { padding: 14px 16px; } }
 </style>
 <meta name="google" content="notranslate">
@@ -643,20 +679,84 @@ def home_data_excel():
 # =====================================================================================
 # 6. HALAMAN: PREDIKSI FINANCIAL DISTRESS
 # =====================================================================================
-def page_prediksi():
-    page_title("Prediksi Financial Distress",
-               "Masukkan kelima variabel keuangan perusahaan sektor Consumer Non-Cyclicals, lalu tekan tombol Prediksi.")
-    df = data_penelitian()
-    contoh = df[(df["Kode"] == "AALI") & (df["Tahun"] == 2025)].iloc[0]
-    thr = threshold()
+# ---- Kalkulator rasio: rumus sama dengan sheet DATA SUMBER dan PREDIKSI pada Excel penelitian ----
+MODE_RASIO = "✅  Sudah punya nilai rasio"
+MODE_KALK = "🧮  Belum, hitung dari laporan keuangan"
+KALK_GRUP = [
+    ("📈", "Data Pasar Saham", "dari data harga saham", [
+        ("Harga Penutupan", "Harga penutupan saham akhir tahun (Rp per lembar)"),
+        ("Jumlah Saham Beredar", "Jumlah saham beredar (lembar)")]),
+    ("🏦", "Laporan Posisi Keuangan", "neraca, dalam rupiah penuh", [
+        ("Total Aset", "Total aset (Rp)"),
+        ("Total Liabilitas", "Total liabilitas / utang (Rp)")]),
+    ("💰", "Laba Rugi & Arus Kas", "dalam rupiah penuh", [
+        ("Laba Bersih", "Laba bersih tahun berjalan (Rp)"),
+        ("Penjualan", "Penjualan / pendapatan (Rp)"),
+        ("Arus Kas", "Arus kas dari aktivitas operasi (Rp)")]),
+]
+KALK_KOLOM = [k for g in KALK_GRUP for k, _ in g[3]]
+RUMUS_KALK = {
+    "PBV": "Harga Penutupan ÷ Nilai Buku per Saham",
+    "CFO": "Arus Kas Operasi ÷ Total Aset",
+    "DER": "Total Liabilitas ÷ Total Ekuitas",
+    "ROE": "Laba Bersih ÷ Total Ekuitas",
+    "TATO": "Penjualan ÷ Total Aset",
+}
 
+
+def parse_angka(teks):
+    """Ubah teks angka (format Indonesia atau biasa) menjadi float. Contoh: '1.234.567,89', 'Rp 2.500', '(1.000)', '-0,5'."""
+    t = str(teks or "").strip().replace("Rp", "").replace("rp", "").replace(" ", "")
+    if not t:
+        raise ValueError("belum diisi")
+    neg = t.startswith("(") and t.endswith(")")
+    t = t.strip("()")
+    if "," in t:
+        t = t.replace(".", "").replace(",", ".")
+    elif t.count(".") > 1 or re.fullmatch(r"-?\d{1,3}(\.\d{3})+", t):
+        t = t.replace(".", "")
+    if not re.fullmatch(r"-?\d+(\.\d+)?", t):
+        raise ValueError("format angka tidak dikenali")
+    v = float(t)
+    return -v if neg else v
+
+
+def angka_singkat(v):
+    a = abs(v)
+    for batas, nama in [(1e12, "triliun"), (1e9, "miliar"), (1e6, "juta"), (1e3, "ribu")]:
+        if a >= batas:
+            return f"{'-' if v < 0 else ''}{fnum(a / batas, 2)} {nama}"
+    return fnum(v, 2)
+
+
+def hitung_rasio(d):
+    """Hitung kelima rasio persis seperti Excel penelitian. Kembalikan (rasio, info, daftar_error)."""
+    err = []
+    ekuitas = d["Total Aset"] - d["Total Liabilitas"]
+    if d["Total Aset"] <= 0:
+        err.append("Total Aset harus lebih dari 0.")
+    if d["Jumlah Saham Beredar"] <= 0:
+        err.append("Jumlah Saham Beredar harus lebih dari 0.")
+    if d["Harga Penutupan"] <= 0:
+        err.append("Harga Penutupan harus lebih dari 0.")
+    if ekuitas == 0:
+        err.append("Total Ekuitas (Total Aset − Total Liabilitas) bernilai 0, sehingga DER, ROE, dan PBV tidak dapat dihitung.")
+    if err:
+        return None, None, err
+    bvps = ekuitas / d["Jumlah Saham Beredar"]
+    rasio = {"PBV": d["Harga Penutupan"] / bvps, "CFO": d["Arus Kas"] / d["Total Aset"],
+             "DER": d["Total Liabilitas"] / ekuitas, "ROE": d["Laba Bersih"] / ekuitas,
+             "TATO": d["Penjualan"] / d["Total Aset"]}
+    return rasio, {"Total Ekuitas": ekuitas, "Nilai Buku per Saham": bvps}, []
+
+
+def input_rasio(contoh):
     section("Kolom Input")
     show(html_table(pd.DataFrame({"Kolom": [FEATURE_NAMES[f] for f in FEATURES],
                                   "Jenis Rasio": [FEATURE_GROUP[f] for f in FEATURES],
                                   "Keterangan": [FEATURE_DESC[f] for f in FEATURES]})))
     text("Nilai diisi dalam bentuk desimal apa adanya. Dashboard menstandarkannya otomatis memakai rata-rata dan simpangan "
          "baku data latih.", "small")
-
     step = {"PBV": 0.01, "CFO": 0.001, "DER": 0.01, "ROE": 0.001, "TATO": 0.01}
     with st.form("form_prediksi"):
         text("<b>Isi nilai variabel</b> (nilai awal: contoh data AALI tahun 2025)")
@@ -668,12 +768,103 @@ def page_prediksi():
                                           help=f"{FEATURE_NAMES[f]}: {FEATURE_DESC[f]}")
         kirim = st.form_submit_button("Prediksi", width="stretch")
     if kirim:
-        st.session_state["input_prediksi"] = vals
-    if "input_prediksi" not in st.session_state:
-        st.info("Isi kelima variabel di atas, lalu klik tombol Prediksi.")
-        return
+        st.session_state["hasil_rasio"] = {"vals": vals}
+    return st.session_state.get("hasil_rasio")
 
-    vals = st.session_state["input_prediksi"]
+
+def input_kalkulator(contoh_mentah):
+    show('<div class="calc-intro"><div class="ic">🧮</div><div><div class="tt">Kalkulator Rasio Keuangan</div>'
+         '<div class="dd">Isi tujuh data dari laporan keuangan tahunan perusahaan. Dashboard akan menghitung PBV, CFO, DER, ROE, '
+         'dan TATO dengan rumus yang sama seperti data penelitian, lalu langsung memprediksi kondisi financial distress. '
+         'Angka boleh ditulis dengan format Indonesia, misalnya <b>1.234.567.000</b> atau <b>-25.000,50</b>. '
+         'Isi nilai rupiah dalam <b>rupiah penuh</b> (bukan dalam jutaan atau miliar).</div></div></div>')
+    data, salah = {}, []
+    cols = st.columns(3, gap="medium")
+    for col, (ic, judul, ket, kolom) in zip(cols, KALK_GRUP):
+        with col, st.container(border=True):
+            show(f'<div class="calc-head"><div class="ic">{ic}</div><div><div class="tt">{esc(judul)}</div>'
+                 f'<div class="dd">{esc(ket)}</div></div></div>')
+            for k, label in kolom:
+                awal = fnum(float(contoh_mentah[k]), 0)
+                teks = st.text_input(label, value=awal, key=f"kalk_{k}", placeholder="contoh: 1.234.567.000")
+                try:
+                    data[k] = parse_angka(teks)
+                    if k == "Harga Penutupan":
+                        ket_angka = f"Rp {fnum(data[k], 2)} per lembar"
+                    elif k == "Jumlah Saham Beredar":
+                        ket_angka = f"≈ {angka_singkat(data[k])} lembar"
+                    else:
+                        ket_angka = f"≈ Rp {angka_singkat(data[k])}"
+                    show(f'<div class="hint">{ket_angka}</div>')
+                except ValueError as e:
+                    salah.append(f"<b>{esc(label)}</b>: {e}.")
+                    show(f'<div class="hint err">⚠ {esc(str(e)).capitalize()}</div>')
+    text("Nilai awal adalah contoh data AALI tahun 2025. Total Ekuitas dihitung otomatis sebagai Total Aset − Total Liabilitas, "
+         "sama seperti pada data penelitian.", "small")
+    c1, c2 = st.columns([1, 2])
+    with c1:
+        kirim = st.button("Hitung Rasio & Prediksi", width="stretch", key="btn_kalk")
+    if kirim:
+        if salah:
+            show('<div class="errbox"><b>Periksa kembali isian berikut:</b><br>' + "<br>".join(salah) + "</div>")
+            return None
+        rasio, info, err = hitung_rasio(data)
+        if err:
+            show('<div class="errbox"><b>Rasio belum dapat dihitung:</b><br>' + "<br>".join(esc(e) for e in err) + "</div>")
+            return None
+        st.session_state["hasil_kalk"] = {"vals": rasio, "info": info, "data": data}
+    return st.session_state.get("hasil_kalk")
+
+
+def tampil_hasil_kalkulator(h):
+    section("Hasil Perhitungan Rasio")
+    info = h["info"]
+    c = st.columns(2)
+    with c[0]:
+        show(f'<div class="mini-kpi"><div class="lbl">Total Ekuitas (Total Aset − Total Liabilitas)</div>'
+             f'<div class="val">Rp {fnum(info["Total Ekuitas"], 0)}</div></div>')
+    with c[1]:
+        show(f'<div class="mini-kpi"><div class="lbl">Nilai Buku per Saham (Total Ekuitas ÷ Jumlah Saham Beredar)</div>'
+             f'<div class="val">Rp {fnum(info["Nilai Buku per Saham"], 2)}</div></div>')
+    st.write("")
+    cols = st.columns(5, gap="small")
+    for col, f in zip(cols, FEATURES):
+        with col:
+            show(f'<div class="ratio-card"><div class="nm">{f}<span class="grp">{esc(FEATURE_GROUP[f])}</span></div>'
+                 f'<div class="val">{fnum(h["vals"][f], 4)}</div><div class="fm">{esc(RUMUS_KALK[f])}</div></div>')
+    if info["Total Ekuitas"] < 0:
+        st.write("")
+        disclaimer("Total ekuitas bernilai negatif (liabilitas lebih besar dari aset). Rasio tetap dihitung, namun nilai DER, ROE, "
+                   "dan PBV menjadi negatif sehingga perlu ditafsirkan dengan hati-hati.")
+
+
+def page_prediksi():
+    page_title("Prediksi Financial Distress",
+               "Prediksi kondisi keuangan satu perusahaan sektor Consumer Non-Cyclicals menggunakan model GBDT.")
+    df = data_penelitian()
+    contoh = df[(df["Kode"] == "AALI") & (df["Tahun"] == 2025)].iloc[0]
+    sumber = load_excel()["PREDIKSI + STANDARISASI"].dropna(subset=["Kode"])
+    contoh_mentah = sumber[(sumber["Kode"] == "AALI") & (sumber["Tahun"] == 2025)].iloc[0]
+    thr = threshold()
+
+    show('<div class="mode-q">Apakah Anda sudah memiliki nilai rasio keuangan (PBV, CFO, DER, ROE, dan TATO)?</div>')
+    mode = st.segmented_control("Cara input", [MODE_RASIO, MODE_KALK], default=MODE_RASIO, key="mode_input",
+                                label_visibility="collapsed", width="stretch")
+    mode = mode or MODE_RASIO
+
+    if mode == MODE_RASIO:
+        hasil = input_rasio(contoh)
+        if not hasil:
+            st.info("Isi kelima variabel di atas, lalu klik tombol Prediksi.")
+            return
+    else:
+        hasil = input_kalkulator(contoh_mentah)
+        if not hasil:
+            st.info("Isi data laporan keuangan di atas, lalu klik tombol Hitung Rasio & Prediksi.")
+            return
+        tampil_hasil_kalkulator(hasil)
+
+    vals = hasil["vals"]
     out = predict(pd.DataFrame([vals])).iloc[0]
     proba, label = float(out["Probabilitas Financial Distress"]), out["Klasifikasi"]
     sv = {f: float(out[f"SHAP_{f}"]) for f in FEATURES}
@@ -825,9 +1016,14 @@ def page_panduan():
     c1, c2 = st.columns(2, gap="large")
     with c1:
         section("1. Tab Prediksi Financial Distress")
-        card(steps(["Masukkan nilai PBV, CFO, DER, ROE, dan TATO perusahaan pada kolom yang tersedia, dalam bentuk desimal.",
-                    "Klik tombol <b>Prediksi</b> untuk melihat hasil. Hasilnya berupa Probabilitas Financial Distress dan "
-                    "Klasifikasi (Financial Distress atau Non-Financial Distress).",
+        card(steps(["Pilih cara input. Pilih <b>Sudah punya nilai rasio</b> bila nilai PBV, CFO, DER, ROE, dan TATO sudah "
+                    "tersedia, lalu isi kelima nilai tersebut dalam bentuk desimal dan klik tombol <b>Prediksi</b>.",
+                    "Pilih <b>Belum, hitung dari laporan keuangan</b> bila rasio belum tersedia. Isi harga penutupan saham, "
+                    "jumlah saham beredar, total aset, total liabilitas, laba bersih, penjualan, dan arus kas operasi dalam "
+                    "rupiah penuh, lalu klik tombol <b>Hitung Rasio &amp; Prediksi</b>. Dashboard menghitung kelima rasio "
+                    "secara otomatis sebelum melakukan prediksi.",
+                    "Lihat hasilnya berupa Probabilitas Financial Distress dan Klasifikasi (Financial Distress atau "
+                    "Non-Financial Distress).",
                     "Baca rekomendasi untuk perusahaan dan catatan untuk investor yang ditampilkan di bawah hasil.",
                     shap_txt]))
     with c2:
