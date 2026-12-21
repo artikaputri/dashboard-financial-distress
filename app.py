@@ -6,8 +6,8 @@ Cara menjalankan:  streamlit run app.py
 
 Seluruh data dan hasil perhitungan dibaca dari SATU file Excel:
     DATA_DASHBOARD_FINANCIAL_DISTRESS.xlsx
-Model GBDT terbaik (Eksperimen 3: GBDT + K-Medoids) dibangun ulang saat aplikasi dibuka
-memakai data training 2023-2024 dan hyperparameter pada sheet "PARAMETER MODEL",
+Model GBDT terbaik (Eksperimen 1: GBDT + Zmijewski) dibangun ulang saat aplikasi dibuka
+memakai data training 2023-2024 (StandardScaler -> SMOTE -> GBDT) dan hyperparameter pada sheet "PARAMETER MODEL",
 sehingga hasilnya identik dengan notebook penelitian.
 """
 import base64
@@ -23,6 +23,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from sklearn.ensemble import GradientBoostingClassifier
+from imblearn.over_sampling import SMOTE
 from sklearn.preprocessing import StandardScaler
 
 # =====================================================================================
@@ -380,15 +381,34 @@ def parameter_model():
 
 @st.cache_resource(show_spinner="Menyiapkan model GBDT...")
 def load_model():
-    """Bangun ulang model terbaik: StandardScaler + GradientBoostingClassifier (data training 2023-2024)."""
+    """Bangun ulang model terbaik sama seperti pipeline notebook (data training 2023-2024):
+    StandardScaler -> SMOTE (bila dipakai) -> GradientBoostingClassifier."""
     import shap  # diimpor di sini agar halaman tampil lebih cepat
     pm, hp = parameter_model()
+    seed = int(float(pm["random_state"]))
     df = data_penelitian()
     train = df[df["Tahun"].isin(TRAIN_YEARS)].reset_index(drop=True)
-    y = (train["Label K-Medoids"] == POS_LABEL).astype(int)
+    y = (train[kolom_label()] == POS_LABEL).astype(int)
     scaler = StandardScaler().fit(train[FEATURES])
-    clf = GradientBoostingClassifier(random_state=int(float(pm["random_state"])), **hp).fit(scaler.transform(train[FEATURES]), y)
+    Xs = scaler.transform(train[FEATURES])
+    if pakai_smote():
+        n_min = int(np.bincount(y).min())   # k_neighbors adaptif, sama seperti AdaptiveSMOTE di notebook
+        Xs, y = SMOTE(random_state=seed, k_neighbors=max(1, min(5, n_min - 1))).fit_resample(Xs, y)
+    clf = GradientBoostingClassifier(random_state=seed, **hp).fit(Xs, y)
     return {"scaler": scaler, "clf": clf, "explainer": shap.TreeExplainer(clf), "threshold": float(pm["THRESHOLD"]), "hp": hp}
+
+
+def label_model():
+    """Nama pelabelan model terbaik, misalnya "Zmijewski" atau "K-Medoids"."""
+    return str(parameter_model()[0]["LABEL_TARGET"]).replace("Label ", "").strip()
+
+
+def kolom_label():
+    return "Klasifikasi Zmijewski" if label_model() == "Zmijewski" else "Label K-Medoids"
+
+
+def pakai_smote():
+    return str(parameter_model()[0].get("USE_SMOTE", False)).strip().lower() in ("1", "1.0", "true")
 
 
 def threshold():
@@ -451,7 +471,8 @@ def page_home():
     rm = pd.DataFrame([
         ["Algoritma", "Gradient Boosting Decision Trees (GBDT)"],
         ["Tuning hyperparameter", "Optuna (Tree-structured Parzen Estimator / TPE, 50 trial)"],
-        ["Pelabelan financial distress", "K-Medoids Clustering (unsupervised learning)"],
+        ["Pelabelan financial distress", "Model Zmijewski (X-Score)"],
+        ["Penanganan ketidakseimbangan kelas", "SMOTE (Synthetic Minority Over-sampling Technique) pada data training"],
         ["Validasi", "Stratified 5-Fold Cross Validation"],
         ["Variabel input", "Price to Book Value (PBV), Cash Flow from Operations (CFO), Debt to Equity Ratio (DER), "
                            "Return on Equity (ROE), Total Asset Turnover (TATO)"],
@@ -491,24 +512,26 @@ def home_perbandingan():
     best = ev[ev["ID"] == best_id].iloc[0]
     k = st.columns(4)
     with k[0]:
-        kpi("F1-Score", fpct(best["F1-Score"]), "model terbaik · testing 2025", accent=True)
+        kpi("Akurasi", fpct(best["Accuracy"]), "model terbaik · testing 2025", accent=True)
     with k[1]:
-        kpi("Akurasi", fpct(best["Accuracy"]), "testing 2025")
+        kpi("F1-Score", fpct(best["F1-Score"]), "testing 2025")
     with k[2]:
         kpi("Sensitivitas (Recall)", fpct(best["Recall"]), "kelas Financial Distress")
     with k[3]:
         kpi("AUC (ROC)", fpct(best["ROC-AUC"]), "testing 2025")
     st.write("")
-    text("Hasil evaluasi keempat model pada data testing tahun 2025. Pemilihan model terbaik dilakukan dengan <b>F1-Score</b> "
-         "sebagai metrik utama, karena F1-Score mempertimbangkan keseimbangan antara presisi dan sensitivitas dalam mendeteksi "
-         "perusahaan financial distress. Metrik lainnya digunakan sebagai pembanding apabila terdapat nilai F1-Score yang sama.")
+    text("Hasil evaluasi keempat model pada data testing tahun 2025. Pemilihan model terbaik dilakukan berdasarkan "
+         "<b>jumlah metrik dengan nilai tertinggi</b> dari lima metrik evaluasi, yaitu akurasi, presisi, sensitivitas, "
+         "F1-Score, dan AUC. Model yang paling banyak memperoleh nilai tertinggi dipilih sebagai model terbaik.")
     tbl = pd.DataFrame({"Model": [NAMA_MODEL[int(i)][0] for i in ev["ID"]],
                         "Pelabelan": [NAMA_MODEL[int(i)][1] for i in ev["ID"]]})
     for m, lab in METRIK_BAB4.items():
         tbl[lab] = [fpct(v) for v in ev[m]]
+    if "Jumlah Metrik Tertinggi" in ev:
+        tbl["Jumlah Nilai Tertinggi"] = [str(int(v)) for v in ev["Jumlah Metrik Tertinggi"]]
     tbl["Model"] = [f'<span class="badge info">{s} (terbaik)</span>' if int(i) == best_id else s
                     for s, i in zip(tbl["Model"], ev["ID"])]
-    show(html_table(tbl, num_cols=tuple(METRIK_BAB4.values())))
+    show(html_table(tbl, num_cols=tuple(METRIK_BAB4.values()) + ("Jumlah Nilai Tertinggi",)))
 
     c1, c2 = st.columns([1.4, 1], gap="large")
     with c1:
@@ -529,7 +552,7 @@ def home_perbandingan():
                                          [f"FP<br><b>{z[1][0]}</b>", f"TN<br><b>{z[1][1]}</b>"]],
                                    texttemplate="%{text}", textfont=dict(size=16), hovertemplate="%{y} · %{x}: %{z}<extra></extra>"))
         fig.update_yaxes(autorange="reversed")
-        chart(layout(fig, height=380, title="Confusion Matrix GBDT Pelabelan K-Medoids"))
+        chart(layout(fig, height=380, title=f"Confusion Matrix GBDT Pelabelan {label_model()}"))
     text("FD = Financial Distress, NFD = Non-Financial Distress. Model dengan pelabelan Zmijewski dan K-Medoids memprediksi "
          "label target yang berbeda.", "small")
 
@@ -573,7 +596,7 @@ def home_clustering():
 
 def home_shap():
     sd = load_excel()["SHAP GLOBAL"].sort_values("Peringkat Kontribusi").reset_index(drop=True)
-    chart(importance_bar(sd["Variabel"], sd["Mean Absolute SHAP Value"], "Rata-Rata SHAP Value Pelabelan K-Medoids"))
+    chart(importance_bar(sd["Variabel"], sd["Mean Absolute SHAP Value"], f"Rata-Rata SHAP Value Pelabelan {label_model()}"))
     v = [(r["Variabel"], fnum(r["Mean Absolute SHAP Value"], 4)) for _, r in sd.iterrows()]
     text(f"Rata-rata nilai absolut SHAP pada data testing 2025. Semakin panjang batang, semakin besar kontribusi variabel "
          f"terhadap prediksi model GBDT. Variabel dengan kontribusi terbesar adalah <b>{FEATURE_NAMES[v[0][0]]}</b> ({v[0][1]}), "
@@ -598,11 +621,11 @@ def home_detail_model():
                         line=dict(color=YELLOW, width=2))
         fig.update_xaxes(title="Jumlah pohon")
         fig.update_yaxes(title="Logloss")
-        fig = layout(fig, height=370, title="Learning Curve Model GBDT Pelabelan K-Medoids", hovermode="x unified",
+        fig = layout(fig, height=370, title=f"Learning Curve Model GBDT Pelabelan {label_model()}", hovermode="x unified",
                      legend=dict(orientation="h", y=-0.32, x=0.5, xanchor="center"))
         fig.update_layout(margin=dict(b=40))
         chart(fig)
-    section("Evaluasi Kinerja Model GBDT Pelabelan K-Medoids")
+    section(f"Evaluasi Kinerja Model GBDT Pelabelan {label_model()}")
     e = x["EVALUASI TRAIN TEST"]
     e = e[e["ID"] == best_id]
     t = pd.DataFrame({"Indikator": e["Indikator"].values, "Testing": [fpct(v) for v in e["Testing"]],
@@ -748,7 +771,7 @@ def page_investor():
         tbl[str(y)] = [fnum(d.loc[y, f], 4) for f in FEATURES]
     tbl = pd.concat([tbl, pd.DataFrame([
         {"Variabel": "<b>Hasil Prediksi</b>", **{str(y): badge(d.loc[y, "Klasifikasi"]) for y in YEARS}},
-        {"Variabel": "Label data (K-Medoids)", **{str(y): badge(d.loc[y, "Label K-Medoids"]) for y in YEARS}}])], ignore_index=True)
+        {"Variabel": f"Label data ({label_model()})", **{str(y): badge(d.loc[y, kolom_label()]) for y in YEARS}}])], ignore_index=True)
     show(html_table(tbl, num_cols=tuple(str(y) for y in YEARS)))
     text("Nilai variabel diambil dari data penelitian. Baris Hasil Prediksi diisi otomatis oleh model saat dashboard dijalankan.", "small")
 
