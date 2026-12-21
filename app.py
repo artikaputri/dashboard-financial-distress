@@ -42,25 +42,25 @@ PRIMARY, MINT, CREAM, SALMON = "#67A2C5", "#9BCEC1", "#FFEBD3", "#FFB6A6"
 NAVY, DARK_BLUE, MUTED, GRID = "#23405A", "#3F7DA3", "#5D7385", "#E3EEF2"
 RED, RED_SOFT, GREEN, GREEN_SOFT, YELLOW = "#D64545", "#FDE8E8", "#2E9E6A", "#E3F5EC", "#E0A526"
 
-FEATURES = ["PBV", "CFO", "DER", "ROE", "TATO"]
+FEATURES = ["PBV", "CFO", "WCTA", "ROE", "TATO"]
 FEATURE_NAMES = {
     "PBV": "Price to Book Value (PBV)",
     "CFO": "Cash Flow from Operations (CFO)",
-    "DER": "Debt to Equity Ratio (DER)",
+    "WCTA": "Working Capital to Total Assets (WCTA)",
     "ROE": "Return on Equity (ROE)",
     "TATO": "Total Asset Turnover (TATO)",
 }
 FEATURE_DESC = {
     "PBV": "Harga penutupan saham dibagi nilai buku per saham (total ekuitas dibagi jumlah saham beredar)",
     "CFO": "Arus kas dibagi total aset",
-    "DER": "Total liabilitas dibagi total ekuitas",
+    "WCTA": "Modal kerja (aset lancar dikurangi liabilitas jangka pendek) dibagi total aset",
     "ROE": "Laba bersih dibagi total ekuitas",
     "TATO": "Penjualan dibagi total aset",
 }
-FEATURE_GROUP = {"PBV": "Nilai Pasar", "CFO": "Likuiditas", "DER": "Leverage", "ROE": "Profitabilitas", "TATO": "Aktivitas"}
+FEATURE_GROUP = {"PBV": "Nilai Pasar", "CFO": "Arus Kas", "WCTA": "Likuiditas", "ROE": "Profitabilitas", "TATO": "Aktivitas"}
 POS_LABEL, NEG_LABEL = "Financial Distress", "Non-Financial Distress"
 YEARS, TRAIN_YEARS, TEST_YEAR = [2023, 2024, 2025], [2023, 2024], 2025
-RAW_COLS = {"PBV (X1)": "PBV", "CFO(X2)": "CFO", "DER(X3)": "DER", "ROE (X4)": "ROE", "TATO (X5)": "TATO"}
+RAW_COLS = {"PBV (X1)": "PBV", "CFO(X2)": "CFO", "WCTA (X3)": "WCTA", "ROE (X4)": "ROE", "TATO (X5)": "TATO"}
 INT_PARAMS = ("n_estimators", "max_depth", "min_samples_split", "min_samples_leaf")
 HP_NAMES = ("n_estimators", "learning_rate", "max_depth", "subsample", "max_features", "min_samples_split", "min_samples_leaf")
 
@@ -505,7 +505,7 @@ def page_home():
         ["Pelabelan financial distress", "Model Zmijewski (X-Score)"],
         ["Penanganan ketidakseimbangan kelas", "SMOTE (Synthetic Minority Over-sampling Technique) pada data training"],
         ["Validasi", "Stratified 5-Fold Cross Validation"],
-        ["Variabel input", "Price to Book Value (PBV), Cash Flow from Operations (CFO), Debt to Equity Ratio (DER), "
+        ["Variabel input", "Price to Book Value (PBV), Cash Flow from Operations (CFO), Working Capital to Total Assets (WCTA), "
                            "Return on Equity (ROE), Total Asset Turnover (TATO)"],
         ["Sektor", "Consumer Non-Cyclicals (Bursa Efek Indonesia)"],
     ], columns=["Komponen", "Keterangan"])
@@ -705,7 +705,9 @@ KALK_GRUP = [
         ("Jumlah Saham Beredar", "Jumlah saham beredar (lembar)")]),
     ("🏦", "Laporan Posisi Keuangan", "neraca, dalam rupiah penuh", [
         ("Total Aset", "Total aset (Rp)"),
-        ("Total Liabilitas", "Total liabilitas / utang (Rp)")]),
+        ("Total Liabilitas", "Total liabilitas / utang (Rp)"),
+        ("Aset Lancar", "Aset lancar (Rp)"),
+        ("Liabilitas Jangka Pendek", "Liabilitas jangka pendek (Rp)")]),
     ("💰", "Laba Rugi & Arus Kas", "dalam rupiah penuh", [
         ("Laba Bersih", "Laba bersih tahun berjalan (Rp)"),
         ("Penjualan", "Penjualan / pendapatan (Rp)"),
@@ -715,7 +717,7 @@ KALK_KOLOM = [k for g in KALK_GRUP for k, _ in g[3]]
 RUMUS_KALK = {
     "PBV": "Harga Penutupan ÷ Nilai Buku per Saham",
     "CFO": "Arus Kas Operasi ÷ Total Aset",
-    "DER": "Total Liabilitas ÷ Total Ekuitas",
+    "WCTA": "(Aset Lancar − Liabilitas Jangka Pendek) ÷ Total Aset",
     "ROE": "Laba Bersih ÷ Total Ekuitas",
     "TATO": "Penjualan ÷ Total Aset",
 }
@@ -757,12 +759,12 @@ def hitung_rasio(d):
     if d["Harga Penutupan"] <= 0:
         err.append("Harga Penutupan harus lebih dari 0.")
     if ekuitas == 0:
-        err.append("Total Ekuitas (Total Aset − Total Liabilitas) bernilai 0, sehingga DER, ROE, dan PBV tidak dapat dihitung.")
+        err.append("Total Ekuitas (Total Aset − Total Liabilitas) bernilai 0, sehingga ROE dan PBV tidak dapat dihitung.")
     if err:
         return None, None, err
     bvps = ekuitas / d["Jumlah Saham Beredar"]
     rasio = {"PBV": d["Harga Penutupan"] / bvps, "CFO": d["Arus Kas"] / d["Total Aset"],
-             "DER": d["Total Liabilitas"] / ekuitas, "ROE": d["Laba Bersih"] / ekuitas,
+             "WCTA": (d["Aset Lancar"] - d["Liabilitas Jangka Pendek"]) / d["Total Aset"], "ROE": d["Laba Bersih"] / ekuitas,
              "TATO": d["Penjualan"] / d["Total Aset"]}
     return rasio, {"Total Ekuitas": ekuitas, "Nilai Buku per Saham": bvps}, []
 
@@ -774,7 +776,7 @@ def input_rasio(contoh):
                                   "Keterangan": [FEATURE_DESC[f] for f in FEATURES]})))
     text("Nilai diisi dalam bentuk desimal apa adanya. Dashboard menstandarkannya otomatis memakai rata-rata dan simpangan "
          "baku data latih.", "small")
-    step = {"PBV": 0.01, "CFO": 0.001, "DER": 0.01, "ROE": 0.001, "TATO": 0.01}
+    step = {"PBV": 0.01, "CFO": 0.001, "WCTA": 0.001, "ROE": 0.001, "TATO": 0.01}
     with st.form("form_prediksi"):
         text("<b>Isi nilai variabel</b> (nilai awal: contoh data AALI tahun 2025)")
         cols = st.columns(5)
@@ -791,7 +793,7 @@ def input_rasio(contoh):
 
 def input_kalkulator(contoh_mentah):
     show('<div class="calc-intro"><div class="ic">🧮</div><div><div class="tt">Kalkulator Rasio Keuangan</div>'
-         '<div class="dd">Isi tujuh data dari laporan keuangan tahunan perusahaan. Dashboard akan menghitung PBV, CFO, DER, ROE, '
+         '<div class="dd">Isi sembilan data dari laporan keuangan tahunan perusahaan. Dashboard akan menghitung PBV, CFO, WCTA, ROE, '
          'dan TATO dengan rumus yang sama seperti data penelitian, lalu langsung memprediksi kondisi financial distress. '
          'Angka boleh ditulis dengan format Indonesia, misalnya <b>1.234.567.000</b> atau <b>-25.000,50</b>. '
          'Isi nilai rupiah dalam <b>rupiah penuh</b> (bukan dalam jutaan atau miliar).</div></div></div>')
@@ -851,7 +853,7 @@ def tampil_hasil_kalkulator(h):
                  f'<div class="val">{fnum(h["vals"][f], 4)}</div><div class="fm">{esc(RUMUS_KALK[f])}</div></div>')
     if info["Total Ekuitas"] < 0:
         st.write("")
-        disclaimer("Total ekuitas bernilai negatif (liabilitas lebih besar dari aset). Rasio tetap dihitung, namun nilai DER, ROE, "
+        disclaimer("Total ekuitas bernilai negatif (liabilitas lebih besar dari aset). Rasio tetap dihitung, namun nilai ROE "
                    "dan PBV menjadi negatif sehingga perlu ditafsirkan dengan hati-hati.")
 
 
@@ -860,11 +862,11 @@ def page_prediksi():
                "Prediksi kondisi keuangan satu perusahaan sektor Consumer Non-Cyclicals menggunakan model GBDT.")
     df = data_penelitian()
     contoh = df[(df["Kode"] == "AALI") & (df["Tahun"] == 2025)].iloc[0]
-    sumber = load_excel()["PREDIKSI + STANDARISASI"].dropna(subset=["Kode"])
+    sumber = load_excel()["DATA ASLI"].dropna(subset=["Kode"])
     contoh_mentah = sumber[(sumber["Kode"] == "AALI") & (sumber["Tahun"] == 2025)].iloc[0]
     thr = threshold()
 
-    show('<div class="mode-q">Apakah Anda sudah memiliki nilai rasio keuangan (PBV, CFO, DER, ROE, dan TATO)?</div>')
+    show('<div class="mode-q">Apakah Anda sudah memiliki nilai rasio keuangan (PBV, CFO, WCTA, ROE, dan TATO)?</div>')
     mode = st.segmented_control("Cara input", [MODE_RASIO, MODE_KALK], default=MODE_RASIO, key="mode_input",
                                 label_visibility="collapsed", width="stretch")
     mode = mode or MODE_RASIO
@@ -907,13 +909,13 @@ def page_prediksi():
         section("Rekomendasi untuk Perusahaan")
         if is_fd:
             card("<b>Jika hasil: Financial Distress.</b> Beberapa langkah yang dapat dipertimbangkan:<br><br>" + bullets([
-                "Menyusun kembali struktur utang (DER) untuk mengurangi beban kewajiban.",
+                "Memperbaiki modal kerja (WCTA), misalnya dengan mengendalikan liabilitas jangka pendek agar tidak melebihi aset lancar.",
                 "Meninjau efisiensi operasional guna meningkatkan ROE dan perputaran aset (TATO).",
                 "Memperkuat arus kas operasi (CFO), misalnya dengan mempercepat penagihan piutang."]))
         else:
             card("<b>Jika hasil: Non-Financial Distress.</b> Kondisi keuangan relatif sehat. Beberapa langkah yang dapat "
                  "dipertimbangkan:<br><br>" + bullets([
-                     "Menjaga struktur utang (DER) dan arus kas operasi (CFO) agar tetap stabil.",
+                     "Menjaga modal kerja (WCTA) dan arus kas operasi (CFO) agar tetap stabil.",
                      "Memantau variabel dengan pengaruh terbesar secara berkala agar risiko dapat terdeteksi dini."]))
     with c2:
         section("Catatan untuk Investor")
@@ -1033,10 +1035,10 @@ def page_panduan():
     c1, c2 = st.columns(2, gap="large")
     with c1:
         section("1. Tab Prediksi Financial Distress")
-        card(steps(["Pilih cara input. Pilih <b>Sudah punya nilai rasio</b> bila nilai PBV, CFO, DER, ROE, dan TATO sudah "
+        card(steps(["Pilih cara input. Pilih <b>Sudah punya nilai rasio</b> bila nilai PBV, CFO, WCTA, ROE, dan TATO sudah "
                     "tersedia, lalu isi kelima nilai tersebut dalam bentuk desimal dan klik tombol <b>Prediksi</b>.",
                     "Pilih <b>Belum, hitung dari laporan keuangan</b> bila rasio belum tersedia. Isi harga penutupan saham, "
-                    "jumlah saham beredar, total aset, total liabilitas, laba bersih, penjualan, dan arus kas operasi dalam "
+                    "jumlah saham beredar, total aset, total liabilitas, aset lancar, liabilitas jangka pendek, laba bersih, penjualan, dan arus kas operasi dalam "
                     "rupiah penuh, lalu klik tombol <b>Hitung Rasio &amp; Prediksi</b>. Dashboard menghitung kelima rasio "
                     "secara otomatis sebelum melakukan prediksi.",
                     "Lihat hasilnya berupa Probabilitas Financial Distress dan Klasifikasi (Financial Distress atau "
@@ -1047,7 +1049,7 @@ def page_panduan():
         section("2. Tab Analisis Investor")
         card(steps(["Pilih satu kode saham dari daftar perusahaan. Tidak perlu memilih tahun karena 2023, 2024, dan 2025 "
                     "langsung ditampilkan.",
-                    "Lihat tabel PBV, CFO, DER, ROE, dan TATO selama tiga tahun untuk membandingkan perkembangannya.",
+                    "Lihat tabel PBV, CFO, WCTA, ROE, dan TATO selama tiga tahun untuk membandingkan perkembangannya.",
                     "Baca Hasil Prediksi tiap tahun (hijau berarti tidak distress, merah berarti distress), lalu grafik tren "
                     "probabilitas dan Ringkasan untuk Investor.",
                     shap_txt]))
