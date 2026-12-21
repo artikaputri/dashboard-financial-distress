@@ -517,7 +517,7 @@ def page_home():
 
     section("Hasil Penelitian")
     text("Ringkasan hasil perhitungan dari file Excel penelitian dan notebook pemodelan.", "small")
-    tabs = st.tabs(["Perbandingan Model", "Hasil Clustering K-Medoids", "Interpretasi SHAP", "Detail Model", "Data Excel"])
+    tabs = st.tabs(["Perbandingan Model", "Hasil Pelabelan (Zmijewski & K-Medoids)", "Interpretasi SHAP", "Detail Model", "Data Excel"])
     with tabs[0]:
         home_perbandingan()
     with tabs[1]:
@@ -588,31 +588,40 @@ def home_perbandingan():
          "label target yang berbeda.", "small")
 
 
+def bar_status_tahun(df, kolom, judul):
+    g = df.groupby(["Tahun", kolom]).size().unstack(fill_value=0).reindex(columns=[POS_LABEL, NEG_LABEL], fill_value=0)
+    fig = go.Figure()
+    for lab, col in [(POS_LABEL, RED), (NEG_LABEL, GREEN)]:
+        fig.add_bar(name=lab, x=[str(y) for y in g.index], y=g[lab], marker=dict(color=col, cornerradius=4),
+                    text=g[lab], textposition="outside", hovertemplate="%{x}: %{y}<extra>" + lab + "</extra>")
+    fig.update_yaxes(title="Jumlah perusahaan", range=[0, g.values.max() * 1.2])
+    chart(layout(fig, height=340, title=judul, barmode="group", legend=dict(orientation="h", y=-0.15, x=0.5, xanchor="center")))
+
+
 def home_clustering():
     df = data_penelitian()
     km, zm = df["Label K-Medoids"].value_counts(), df["Klasifikasi Zmijewski"].value_counts()
     agree = int((df["Label K-Medoids"] == df["Klasifikasi Zmijewski"]).sum())
+    text("Penelitian ini menggunakan dua metode pelabelan, yaitu <b>model Zmijewski</b> (digunakan oleh model terbaik) dan "
+         "<b>K-Medoids clustering</b> sebagai pembanding.", "small")
     k = st.columns(4)
     with k[0]:
-        kpi("Financial Distress (K-Medoids)", str(km.get(POS_LABEL, 0)), f"observasi · {fpct(km.get(POS_LABEL, 0) / len(df), 1)}")
+        kpi("Financial Distress (Zmijewski)", str(zm.get(POS_LABEL, 0)), f"observasi · {fpct(zm.get(POS_LABEL, 0) / len(df), 1)}",
+            accent=True)
     with k[1]:
-        kpi("Non-Financial Distress (K-Medoids)", str(km.get(NEG_LABEL, 0)), f"observasi · {fpct(km.get(NEG_LABEL, 0) / len(df), 1)}")
+        kpi("Non-Financial Distress (Zmijewski)", str(zm.get(NEG_LABEL, 0)), f"observasi · {fpct(zm.get(NEG_LABEL, 0) / len(df), 1)}")
     with k[2]:
-        kpi("Financial Distress (Zmijewski)", str(zm.get(POS_LABEL, 0)), f"observasi · {fpct(zm.get(POS_LABEL, 0) / len(df), 1)}")
+        kpi("Financial Distress (K-Medoids)", str(km.get(POS_LABEL, 0)), f"observasi · {fpct(km.get(POS_LABEL, 0) / len(df), 1)}")
     with k[3]:
-        kpi("Kesesuaian label", fpct(agree / len(df)), f"{agree} dari {len(df)} observasi")
+        kpi("Non-Financial Distress (K-Medoids)", str(km.get(NEG_LABEL, 0)), f"observasi · {fpct(km.get(NEG_LABEL, 0) / len(df), 1)}")
     st.write("")
     c1, c2 = st.columns(2, gap="large")
     with c1:
-        g = df.groupby(["Tahun", "Label K-Medoids"]).size().unstack(fill_value=0)
-        fig = go.Figure()
-        for lab, col in [(POS_LABEL, RED), (NEG_LABEL, GREEN)]:
-            fig.add_bar(name=lab, x=[str(y) for y in g.index], y=g[lab], marker=dict(color=col, cornerradius=4),
-                        text=g[lab], textposition="outside", hovertemplate="%{x}: %{y}<extra>" + lab + "</extra>")
-        fig.update_yaxes(title="Jumlah perusahaan", range=[0, g.values.max() * 1.2])
-        chart(layout(fig, height=340, title="Status Keuangan per Tahun Berdasarkan Metode K-Medoids", barmode="group",
-                     legend=dict(orientation="h", y=-0.15, x=0.5, xanchor="center")))
+        bar_status_tahun(df, "Klasifikasi Zmijewski", "Status Keuangan per Tahun Berdasarkan Model Zmijewski")
     with c2:
+        bar_status_tahun(df, "Label K-Medoids", "Status Keuangan per Tahun Berdasarkan Metode K-Medoids")
+    c1, c2 = st.columns([1, 1], gap="large")
+    with c1:
         ct = pd.crosstab(df["Klasifikasi Zmijewski"], df["Label K-Medoids"]).reindex(
             index=[POS_LABEL, NEG_LABEL], columns=[POS_LABEL, NEG_LABEL], fill_value=0)
         fig = go.Figure(go.Heatmap(z=ct.values, x=["K-Medoids: FD", "K-Medoids: NFD"], y=["Zmijewski: FD", "Zmijewski: NFD"],
@@ -620,9 +629,17 @@ def home_clustering():
                                    texttemplate="<b>%{text}</b>", textfont=dict(size=18), xgap=3, ygap=3,
                                    hovertemplate="%{y} · %{x}: %{z}<extra></extra>"))
         fig.update_yaxes(autorange="reversed")
-        chart(layout(fig, height=340, title="Perbandingan Zmijewski dan K-Medoids"))
-    text("Sumber: sheet ZMIJEWSKI, K-MEDOIDS ZMIJEWSKI, dan PERBANDINGAN. Persentase kesesuaian menunjukkan kesamaan "
-         "klasifikasi kedua metode, bukan akurasi prediksi.", "small")
+        chart(layout(fig, height=320, title="Perbandingan Zmijewski dan K-Medoids"))
+    with c2:
+        kpi("Kesesuaian label", fpct(agree / len(df)), f"{agree} dari {len(df)} observasi memiliki label yang sama pada kedua metode")
+        st.write("")
+        card(bullets([
+            "<b>Zmijewski</b> menentukan status dari nilai X-Score (X-Score ≥ 0 berarti financial distress), sehingga "
+            "proporsi kelasnya tidak seimbang dan ditangani dengan SMOTE.",
+            "<b>K-Medoids</b> mengelompokkan perusahaan berdasarkan kemiripan tiga rasio Zmijewski; cluster dengan rata-rata "
+            "X-Score lebih tinggi diberi label financial distress.",
+            "Persentase kesesuaian menunjukkan kesamaan klasifikasi kedua metode, bukan akurasi prediksi."]), "card-soft")
+    text("Sumber: sheet ZMIJEWSKI, K-MEDOIDS ZMIJEWSKI, dan PERBANDINGAN.", "small")
 
 
 def home_shap():
