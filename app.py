@@ -12,16 +12,12 @@ sehingga hasilnya identik dengan notebook penelitian.
 """
 import base64
 import html
-import io
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from openpyxl import Workbook
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
 from sklearn.ensemble import GradientBoostingClassifier
 from imblearn.over_sampling import SMOTE
 from sklearn.preprocessing import StandardScaler
@@ -80,7 +76,7 @@ AUTHOR = [
 KONTAK = ""
 
 PAGES = ["🏠  Home", "🔮  Prediksi Financial Distress", "📈  Analisis Investor",
-         "📂  Input Excel", "📘  Panduan Penggunaan", "👤  Profil Penulis"]
+         "📘  Panduan Penggunaan", "👤  Profil Penulis"]
 
 # =====================================================================================
 # 2. TAMPILAN (CSS)
@@ -171,7 +167,6 @@ div[data-testid="stForm"] { background: #fff; border: 1px solid var(--mint); bor
 [data-testid="stAppDeployButton"], [data-testid="stToolbarActions"] { display: none !important; }
 input:focus, textarea:focus { outline-color: var(--primary) !important; }
 [data-testid="stDataFrame"] { border: 1px solid var(--mint); border-radius: 12px; overflow: hidden; }
-[data-testid="stFileUploaderDropzone"] { background: #fff; border: 2px dashed var(--mint); border-radius: 16px; }
 [data-testid="stExpander"] { background: #fff; border: 1px solid var(--mint) !important; border-radius: 14px !important; }
 [data-testid="stPlotlyChart"] { background: #fff; border: 1px solid var(--mint); border-radius: 16px; padding: 6px 8px; }
 
@@ -819,185 +814,7 @@ def page_investor():
 
 
 # =====================================================================================
-# 8. HALAMAN: INPUT EXCEL
-# =====================================================================================
-KOLOM_WAJIB = ["Kode Saham", "Tahun", *FEATURES]
-MAKS_TAHUN = 3
-# Contoh fiktif: satu perusahaan, tiga tahun (tahun boleh diisi bebas sesuai periode laporan keuangan)
-CONTOH_INPUT = [["ABCD", 2026, 1.59, 0.06, 0.80, 0.07, 0.97],
-                ["ABCD", 2027, 1.42, 0.05, 0.85, 0.06, 0.95],
-                ["ABCD", 2028, 1.35, 0.04, 0.92, 0.05, 0.91]]
-_SIDE = Side(style="thin", color="9BCEC1")
-
-
-def gaya_sheet(ws, n_cols):
-    for j in range(1, n_cols + 1):
-        c = ws.cell(1, j)
-        c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="67A2C5")
-        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        w = max(len(str(ws.cell(r, j).value or "")) for r in range(1, ws.max_row + 1)) + 3
-        ws.column_dimensions[get_column_letter(j)].width = min(max(w, 11), 40)
-    for row in ws.iter_rows(min_row=1, max_row=ws.max_row, max_col=n_cols):
-        for c in row:
-            c.border = Border(left=_SIDE, right=_SIDE, top=_SIDE, bottom=_SIDE)
-    ws.freeze_panes = "A2"
-
-
-@st.cache_data
-def template_excel():
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "DATA"
-    ws.append(KOLOM_WAJIB)
-    for row in CONTOH_INPUT:
-        ws.append(row)
-    gaya_sheet(ws, len(KOLOM_WAJIB))
-    buf = io.BytesIO()
-    wb.save(buf)
-    return buf.getvalue()
-
-
-def validasi(raw):
-    """Mengembalikan (data bersih, daftar pesan kesalahan)."""
-    df = raw.copy()
-    df.columns = [str(c).strip() for c in df.columns]
-    df = df.dropna(how="all")
-    hilang = [c for c in KOLOM_WAJIB if c not in df.columns]
-    if hilang:
-        return None, [f"Kolom wajib tidak ditemukan: periksa kembali penulisan nama kolom. (Tidak ditemukan: {', '.join(hilang)})"]
-    if df.empty:
-        return None, ["File tidak berisi baris data."]
-    df = df[KOLOM_WAJIB].copy()
-    baris = df.index + 2
-    err = []
-    df["Kode Saham"] = df["Kode Saham"].astype(str).str.strip().str.upper()
-    kosong_kode = df["Kode Saham"].isin(["", "NAN", "NONE"])
-    if kosong_kode.any():
-        err.append(f"Kolom Kode Saham kosong pada baris Excel {list(baris[kosong_kode])[:10]}.")
-    salah = []
-    for f in FEATURES:
-        num = pd.to_numeric(df[f].astype(str).str.replace(",", ".", regex=False).str.strip(), errors="coerce")
-        num = num.where(np.isfinite(num))
-        salah += [f"{f} baris {b}" for b in baris[num.isna()]]
-        df[f] = num
-    if salah:
-        err.append("Terdapat nilai kosong atau bukan angka pada kolom variabel: perbaiki data lalu unggah ulang. ("
-                   + ", ".join(salah[:12]) + ("…" if len(salah) > 12 else "") + ")")
-    kode = sorted(set(df.loc[~kosong_kode, "Kode Saham"]))
-    if len(kode) > 1:
-        err.append(f"File hanya boleh berisi satu perusahaan (satu Kode Saham). Ditemukan: {', '.join(kode[:10])}.")
-    if len(df) > MAKS_TAHUN:
-        err.append(f"Setiap perusahaan maksimal tiga tahun data. File berisi {len(df)} baris.")
-    th = pd.to_numeric(df["Tahun"], errors="coerce")
-    salah_th = list(baris[th.isna() | (th % 1 != 0) | (th < 1900) | (th > 2100)])
-    if salah_th:
-        err.append(f"Kolom Tahun harus berisi angka tahun yang valid, contoh 2026. (Baris Excel: {salah_th[:10]})")
-    else:
-        df["Tahun"] = th.astype(int)
-        dup = sorted(set(df.loc[df.duplicated("Tahun", keep=False), "Tahun"]))
-        if dup:
-            err.append(f"Terdapat tahun yang sama lebih dari sekali: {', '.join(map(str, dup))}.")
-    return (None if err else df.reset_index(drop=True)), err
-
-
-def excel_hasil(res):
-    buf = io.BytesIO()
-    with pd.ExcelWriter(buf, engine="openpyxl") as w:
-        res.to_excel(w, sheet_name="HASIL PREDIKSI", index=False)
-        ws = w.sheets["HASIL PREDIKSI"]
-        gaya_sheet(ws, res.shape[1])
-        for r in range(2, ws.max_row + 1):
-            for j, col in enumerate(res.columns, 1):
-                if col in FEATURES or col.startswith("Probabilitas"):
-                    ws.cell(r, j).number_format = "0.0000"
-                if col == "Klasifikasi":
-                    ws.cell(r, j).fill = PatternFill("solid", fgColor="FDE8E8" if ws.cell(r, j).value == POS_LABEL else "E3F5EC")
-    return buf.getvalue()
-
-
-def page_input_excel():
-    page_title("Input Excel", "Gunakan tab ini untuk memprediksi satu perusahaan dengan mengunggah file Excel berisi "
-                              "variabel keuangan maksimal tiga tahun.")
-    c1, c2 = st.columns([1.5, 1], gap="large")
-    with c1:
-        section("Format File Excel")
-        show(bullets(["Format file: <b>.xlsx</b>; data berada pada sheet pertama dengan baris pertama sebagai nama kolom.",
-                      "Nama kolom harus sama persis dengan tabel berikut. Setiap baris mewakili satu tahun data perusahaan.",
-                      "<b>Hanya satu perusahaan dan maksimal tiga tahun.</b> Tahun dapat diisi sesuai periode laporan keuangan "
-                      "yang ingin diprediksi."]))
-        st.write("")
-        contoh = pd.DataFrame([[r[0], r[1], *[fnum(v, 2) for v in r[2:]]] for r in CONTOH_INPUT], columns=KOLOM_WAJIB)
-        show(html_table(contoh, num_cols=tuple(FEATURES)))
-        text("Baris di atas hanya contoh format (kode saham fiktif). Nilai variabel diisi dalam bentuk desimal.", "small")
-    with c2:
-        section("Langkah Penggunaan")
-        show(steps(["Siapkan file Excel berisi satu perusahaan (maksimal tiga tahun) sesuai format di atas. Nilai variabel "
-                    "harus berupa angka dan tidak boleh kosong.",
-                    "Klik <b>Unggah File</b> lalu pilih file Excel Anda.",
-                    "Periksa <b>Pratinjau Data</b> untuk memastikan data terbaca dengan benar.",
-                    "Klik tombol <b>Prediksi</b> untuk menjalankan model pada seluruh baris data.",
-                    "Klik <b>Unduh Hasil</b> untuk menyimpan hasil prediksi dalam bentuk file Excel."]))
-        st.download_button("Unduh Template Excel", template_excel(), file_name="template_input_financial_distress.xlsx",
-                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch")
-
-    section("Unggah File")
-    up = st.file_uploader("Unggah File", type=None)
-    if up is None:
-        st.session_state.pop("hasil_excel", None)
-        return
-    if not up.name.lower().endswith(".xlsx"):
-        show('<div class="errbox">Format file tidak didukung: gunakan file berekstensi .xlsx.</div>')
-        return
-    try:
-        raw = pd.read_excel(up, sheet_name=0, engine="openpyxl")
-    except Exception:
-        show('<div class="errbox">Format file tidak didukung: gunakan file berekstensi .xlsx. (File tidak dapat dibaca.)</div>')
-        return
-
-    section("Pratinjau Data")
-    st.dataframe(raw.head(100), hide_index=True, width="stretch")
-    text(f"{len(raw.dropna(how='all'))} baris terbaca dari file {esc(up.name)}.", "small")
-
-    bersih, err = validasi(raw)
-    if err:
-        for e in err:
-            show(f'<div class="errbox">{esc(e)}</div>')
-        return
-
-    kunci = (up.name, up.size)
-    if st.button("Prediksi"):
-        st.session_state["hasil_excel"] = (kunci, pd.concat([bersih, predict(bersih)], axis=1))
-    simpan = st.session_state.get("hasil_excel")
-    if not simpan or simpan[0] != kunci:
-        return
-    res = simpan[1]
-
-    section("Tabel Hasil Prediksi")
-    tampil = res[["Kode Saham", "Tahun", "Probabilitas Financial Distress", "Klasifikasi"]].sort_values(["Kode Saham", "Tahun"])
-    warna = lambda v: (f"background-color:{RED_SOFT};color:#B12F2F;font-weight:700" if v == POS_LABEL
-                       else f"background-color:{GREEN_SOFT};color:#1F7A50;font-weight:700")
-    st.dataframe(tampil.style.map(warna, subset=["Klasifikasi"]).format({"Probabilitas Financial Distress": "{:.4f}"}),
-                 hide_index=True, width="stretch", column_config={"Tahun": st.column_config.NumberColumn(format="%d")})
-
-    n_fd = int((res["Klasifikasi"] == POS_LABEL).sum())
-    section("Ringkasan")
-    c1, c2 = st.columns(2, gap="large")
-    with c1:
-        chart(status_donut(n_fd, len(res) - n_fd))
-    with c2:
-        chart(importance_bar(FEATURES, [res[f"SHAP_{f}"].abs().mean() for f in FEATURES], "Variable Importance (SHAP)"))
-    text(f"Perusahaan <b>{esc(res['Kode Saham'].iloc[0])}</b>: <b>{n_fd}</b> tahun diklasifikasikan Financial Distress dan "
-         f"<b>{len(res) - n_fd}</b> tahun Non-Financial Distress, dari {len(res)} tahun data.")
-
-    keluar = res[["Kode Saham", "Tahun", *FEATURES, "Probabilitas Financial Distress", "Klasifikasi"]]
-    st.download_button("Unduh Hasil", excel_hasil(keluar), file_name="hasil_prediksi_financial_distress.xlsx",
-                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    st.write("")
-    disclaimer()
-
-
-# =====================================================================================
-# 9. HALAMAN: PANDUAN PENGGUNAAN
+# 8. HALAMAN: PANDUAN PENGGUNAAN
 # =====================================================================================
 def page_panduan():
     page_title("Panduan Penggunaan", "Panduan Menggunakan Dashboard Prediksi Financial Distress Sektor Consumer Non-Cyclicals")
@@ -1021,28 +838,15 @@ def page_panduan():
                     "Baca Hasil Prediksi tiap tahun (hijau berarti tidak distress, merah berarti distress), lalu grafik tren "
                     "probabilitas dan Ringkasan untuk Investor.",
                     shap_txt]))
-    c1, c2 = st.columns(2, gap="large")
-    with c1:
-        section("3. Tab Input Excel")
-        card(steps(["Siapkan file .xlsx berisi satu perusahaan dengan kolom Kode Saham, Tahun, PBV, CFO, DER, ROE, dan TATO, "
-                    "maksimal tiga tahun data. Tahun dapat diisi sesuai periode laporan keuangan yang ingin diprediksi, dan nilai "
-                    "variabel berupa angka desimal.",
-                    "Unggah file, periksa pratinjau data, lalu klik tombol <b>Prediksi</b>.",
-                    "Lihat tabel probabilitas dan klasifikasi untuk setiap tahun, lalu klik <b>Unduh Hasil</b> bila ingin "
-                    "menyimpannya.",
-                    "Grafik <b>Variable Importance</b> (berbasis nilai SHAP) menampilkan rata-rata besar pengaruh setiap variabel "
-                    "terhadap prediksi model GBDT pada data yang diunggah, diurutkan dari yang tertinggi hingga terendah. "
-                    "Semakin panjang batang, semakin besar pengaruh variabel tersebut terhadap hasil prediksi."]))
-    with c2:
-        section("4. Catatan Penggunaan")
-        card(bullets(["Gunakan hasil dashboard sebagai alat bantu screening awal dalam analisis risiko keuangan perusahaan, "
-                      "bukan sebagai satu-satunya dasar keputusan.",
-                      "Model dilatih pada data perusahaan sektor Consumer Non-Cyclicals di BEI, sehingga hasil kurang tepat bila "
-                      "digunakan untuk sektor lain."]))
+    section("3. Catatan Penggunaan")
+    card(bullets(["Gunakan hasil dashboard sebagai alat bantu screening awal dalam analisis risiko keuangan perusahaan, "
+                  "bukan sebagai satu-satunya dasar keputusan.",
+                  "Model dilatih pada data perusahaan sektor Consumer Non-Cyclicals di BEI, sehingga hasil kurang tepat bila "
+                  "digunakan untuk sektor lain."]))
 
 
 # =====================================================================================
-# 10. HALAMAN: PROFIL PENULIS
+# 9. HALAMAN: PROFIL PENULIS
 # =====================================================================================
 def foto_profil():
     """Cari file foto profil (huruf besar/kecil tidak berpengaruh). Kembalikan (bytes, mime) atau None."""
@@ -1097,7 +901,7 @@ def main():
         halaman = st.selectbox("Menu navigasi", PAGES, key="nav", label_visibility="collapsed")
 
     {PAGES[0]: page_home, PAGES[1]: page_prediksi, PAGES[2]: page_investor,
-     PAGES[3]: page_input_excel, PAGES[4]: page_panduan, PAGES[5]: page_profil}[halaman]()
+     PAGES[3]: page_panduan, PAGES[4]: page_profil}[halaman]()
 
     show('<div class="footer">Dashboard Prediksi Financial Distress · Sektor Consumer Non-Cyclicals (BEI) · '
          'Tugas Akhir Statistika Bisnis, Fakultas Vokasi ITS</div>')
