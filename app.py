@@ -6,8 +6,8 @@ Cara menjalankan:  streamlit run app.py
 
 Seluruh data dan hasil perhitungan dibaca dari SATU file Excel:
     DATA_DASHBOARD_FINANCIAL_DISTRESS.xlsx
-Model GBDT terbaik (Eksperimen 1: GBDT + Zmijewski) dibangun ulang saat aplikasi dibuka
-memakai data training 2023-2024 (StandardScaler -> SMOTE -> GBDT) dan hyperparameter pada sheet "PARAMETER MODEL",
+Model GBDT terbaik (Eksperimen 3: GBDT + K-Medoids) dibangun ulang saat aplikasi dibuka
+memakai data training 2023-2024 (StandardScaler -> GBDT, tanpa SMOTE) dan hyperparameter pada sheet "PARAMETER MODEL",
 sehingga hasilnya identik dengan notebook penelitian.
 """
 import base64
@@ -502,8 +502,10 @@ def page_home():
     rm = pd.DataFrame([
         ["Algoritma", "Gradient Boosting Decision Trees (GBDT)"],
         ["Tuning hyperparameter", "Optuna (Tree-structured Parzen Estimator / TPE, 50 trial)"],
-        ["Pelabelan financial distress", "Model Zmijewski (X-Score)"],
-        ["Penanganan ketidakseimbangan kelas", "SMOTE (Synthetic Minority Over-sampling Technique) pada data training"],
+        ["Pelabelan financial distress", "Model Zmijewski (X-Score)" if label_model() == "Zmijewski"
+                                         else "K-Medoids clustering (K = 2) berdasarkan tiga rasio Zmijewski"],
+        ["Penanganan ketidakseimbangan kelas", "SMOTE (Synthetic Minority Over-sampling Technique) pada data training" if pakai_smote()
+                                               else "Tidak menggunakan SMOTE (proporsi kelas pada label K-Medoids relatif seimbang)"],
         ["Validasi", "Stratified 5-Fold Cross Validation"],
         ["Variabel input", "Price to Book Value (PBV), Cash Flow from Operations (CFO), Working Capital to Total Assets (WCTA), "
                            "Return on Equity (ROE), Total Asset Turnover (TATO)"],
@@ -602,16 +604,18 @@ def home_clustering():
     df = data_penelitian()
     km, zm = df["Label K-Medoids"].value_counts(), df["Klasifikasi Zmijewski"].value_counts()
     agree = int((df["Label K-Medoids"] == df["Klasifikasi Zmijewski"]).sum())
-    text("Penelitian ini menggunakan dua metode pelabelan, yaitu <b>model Zmijewski</b> (digunakan oleh model terbaik) dan "
-         "<b>K-Medoids clustering</b> sebagai pembanding.", "small")
+    text("Penelitian ini menggunakan dua metode pelabelan, yaitu <b>model Zmijewski</b> dan <b>K-Medoids clustering</b>. "
+         f"Model terbaik menggunakan pelabelan <b>{label_model()}</b>.", "small")
+    aksen_zm = label_model() == "Zmijewski"
     k = st.columns(4)
     with k[0]:
         kpi("Financial Distress (Zmijewski)", str(zm.get(POS_LABEL, 0)), f"observasi · {fpct(zm.get(POS_LABEL, 0) / len(df), 1)}",
-            accent=True)
+            accent=aksen_zm)
     with k[1]:
         kpi("Non-Financial Distress (Zmijewski)", str(zm.get(NEG_LABEL, 0)), f"observasi · {fpct(zm.get(NEG_LABEL, 0) / len(df), 1)}")
     with k[2]:
-        kpi("Financial Distress (K-Medoids)", str(km.get(POS_LABEL, 0)), f"observasi · {fpct(km.get(POS_LABEL, 0) / len(df), 1)}")
+        kpi("Financial Distress (K-Medoids)", str(km.get(POS_LABEL, 0)), f"observasi · {fpct(km.get(POS_LABEL, 0) / len(df), 1)}",
+            accent=not aksen_zm)
     with k[3]:
         kpi("Non-Financial Distress (K-Medoids)", str(km.get(NEG_LABEL, 0)), f"observasi · {fpct(km.get(NEG_LABEL, 0) / len(df), 1)}")
     st.write("")
