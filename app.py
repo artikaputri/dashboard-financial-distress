@@ -677,14 +677,6 @@ def home_detail_model():
                      legend=dict(orientation="h", y=-0.32, x=0.5, xanchor="center"))
         fig.update_layout(margin=dict(b=40))
         chart(fig)
-    section(f"Evaluasi Kinerja Model GBDT Pelabelan {label_model()}")
-    e = x["EVALUASI TRAIN TEST"]
-    e = e[e["ID"] == best_id]
-    t = pd.DataFrame({"Indikator": e["Indikator"].values, "Testing": [fpct(v) for v in e["Testing"]],
-                      "Training": [fpct(v) for v in e["Training"]]})
-    c1, _ = st.columns([1, 1.5])
-    with c1:
-        show(html_table(t, num_cols=("Testing", "Training")))
 
 
 def home_data_excel():
